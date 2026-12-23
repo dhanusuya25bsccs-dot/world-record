@@ -21,3 +21,6 @@
 # OS noise
 .DS_Store
 Thumbs.db
+
+# Generated static web release archives
+apk/*.zip
