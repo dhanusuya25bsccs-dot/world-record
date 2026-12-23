@@ -55,7 +55,7 @@
     profile: DB.getProfile(Auth && Auth.currentUser() ? Auth.currentUser().id : null),
     records: [],
     storageError: null,
-    historyFilter: { skillId: 'all', mediaType: 'all' },
+    historyFilter: { skillId: 'all', mediaType: 'all', query: '' },
     viewingRecordId: null,
     detailPreviewUrl: null,
     editingReview: false,
@@ -255,7 +255,7 @@
     state.settings = DB.getSettings(uid);
     state.profile = DB.getProfile(uid) || (state.currentUser
       ? { name: state.currentUser.name, bio: '', avatarDataUrl: '' } : null);
-    state.historyFilter = { skillId: 'all', mediaType: 'all' };
+    state.historyFilter = { skillId: 'all', mediaType: 'all', query: '' };
     state.viewingRecordId = null;
     state.editingReview = false;
     applyTheme();
@@ -857,11 +857,22 @@
 
   function filteredRecords() {
     const f = state.historyFilter;
+    const q = String(f.query || '').trim().toLowerCase();
     return (state.records || []).filter(r => {
       if (f.skillId !== 'all' && r.skillId !== f.skillId) return false;
       if (f.mediaType !== 'all' && r.mediaType !== f.mediaType) return false;
+      if (q) {
+        const haystack = [r.skillName, r.caption, r.selfReview && r.selfReview.note]
+          .filter(Boolean).join(' ').toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
       return true;
     });
+  }
+
+  function mediaIcon(type) {
+    const names = { photo: 'camera', audio: 'mic', video: 'video', none: 'check' };
+    return icon(names[type] || 'spark', 12);
   }
 
   function renderHistoryView() {
@@ -872,19 +883,21 @@
         (f.skillId === s.id ? ' selected' : '') + '>' + escapeHtml(s.icon + ' ' + s.name) + '</option>')
     ).join('');
     const mediaOptions = [
-      ['all', 'All media'], ['photo', '📷 Photo'], ['audio', '🎤 Audio'], ['video', '🎬 Video'], ['none', 'No media']
+      ['all', 'All media'], ['photo', 'Photo'], ['audio', 'Audio'], ['video', 'Video'], ['none', 'No media']
     ].map(([val, label]) => '<option value="' + val + '"' +
       (f.mediaType === val ? ' selected' : '') + '>' + label + '</option>').join('');
 
     const matches = filteredRecords();
+    const totalMinutes = matches.reduce((sum, r) => sum + (Number(r.durationMinutes) || 0), 0);
     let body = '';
     if (!matches.length) {
-      body = '<div class="empty-state"><div class="empty-icon" aria-hidden="true">☰</div>' +
+      body = '<div class="empty-state"><div class="empty-icon" aria-hidden="true">' + icon('history', 32) + '</div>' +
         '<h2>' + (state.records.length ? 'No matching sessions' : 'No practice yet') + '</h2>' +
         '<p class="muted">' + (state.records.length
-          ? 'Try changing the skill or media filter.'
+          ? 'Try a different search, skill, or media filter.'
           : 'Log your first photo, audio, or video practice session to start your timeline.') + '</p>' +
-        '<button type="button" class="primary-btn small-btn" data-action="nav" data-tab="log">＋ Log Practice</button></div>';
+        '<button type="button" class="primary-btn small-btn" data-action="nav" data-tab="log">' +
+          icon('plus', 16) + ' Log Practice</button></div>';
     } else {
       const groups = new Map();
       matches.forEach(r => {
@@ -892,29 +905,41 @@
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(r);
       });
-      body = Array.from(groups.entries()).map(([date, items]) =>
-        '<div class="timeline-group"><h3 class="timeline-date">' + escapeHtml(formatDateLabel(date)) +
-        '<span class="date-count">' + items.length + '</span></h3><ul class="card-list">' +
-        items.map(r =>
-          '<li><button type="button" class="timeline-card" data-action="open-record" data-id="' +
-          escapeHtml(r.id) + '"><span class="row-icon">' + escapeHtml(r.skillIcon || '✦') + '</span>' +
-          '<span class="row-main"><strong>' + escapeHtml(r.skillName || 'Practice') + '</strong>' +
-          '<small>' + escapeHtml(r.caption || mediaBadge(r.mediaType)) + '</small>' +
-          '<span class="tag-row"><span class="tag">' + mediaBadge(r.mediaType) + '</span>' +
-          '<span class="tag">' + (r.durationMinutes || 0) + ' min</span>' +
-          (r.selfReview && r.selfReview.note ? '<span class="tag">✎ Review</span>' : '') +
-          '</span></span><span class="chevron" aria-hidden="true">›</span></button></li>'
-        ).join('') + '</ul></div>'
-      ).join('');
+      body = '<div class="timeline-rail">' + Array.from(groups.entries()).map(([date, items]) =>
+        '<div class="timeline-group"><h3 class="timeline-date"><span class="timeline-node" aria-hidden="true"></span>' +
+        escapeHtml(formatDateLabel(date)) + '<span class="date-count">' + items.length + '</span></h3>' +
+        '<ul class="card-list">' + items.map(r => {
+          const rating = Number(r.selfReview && r.selfReview.rating) || 0;
+          return '<li><button type="button" class="timeline-card" data-action="open-record" data-id="' +
+            escapeHtml(r.id) + '"><span class="row-icon">' + escapeHtml(r.skillIcon || '✦') + '</span>' +
+            '<span class="row-main"><strong>' + escapeHtml(r.skillName || 'Practice') + '</strong>' +
+            '<small>' + escapeHtml(r.caption || 'Practice session') + '</small>' +
+            '<span class="tag-row"><span class="tag">' + mediaIcon(r.mediaType) + ' ' + mediaBadge(r.mediaType) + '</span>' +
+            '<span class="tag">' + (r.durationMinutes || 0) + ' min</span>' +
+            (rating ? '<span class="tag rating-tag">★ ' + rating + '/5</span>' : '') +
+            '</span></span><span class="chevron" aria-hidden="true">' + icon('chevron', 18) + '</span></button></li>';
+        }).join('') + '</ul></div>'
+      ).join('') + '</div>';
     }
 
     return '<section class="screen">' +
-      '<div class="form-card filter-card">' +
+      '<div class="history-summary animate-in"><div><p class="eyebrow">Practice timeline</p>' +
+        '<h2>' + matches.length + (matches.length === 1 ? ' session' : ' sessions') + '</h2>' +
+        '<p class="muted small-text">' + totalMinutes + ' minutes of creative work</p></div>' +
+        '<button type="button" class="icon-btn" data-action="nav" data-tab="log" aria-label="Log practice">' +
+          icon('plus', 20) + '</button></div>' +
+      '<div class="form-card card filter-card">' +
+        '<div class="search-wrap">' + icon('history', 16) +
+          '<input id="filter-search" type="search" placeholder="Search captions, skills, notes…" value="' +
+          escapeHtml(f.query || '') + '" aria-label="Search practice sessions">' +
+        '</div>' +
         '<div class="two-col">' +
           '<div><label class="field-label" for="filter-skill">Skill</label><select id="filter-skill">' + skillOptions + '</select></div>' +
           '<div><label class="field-label" for="filter-media">Media</label><select id="filter-media">' + mediaOptions + '</select></div>' +
         '</div>' +
-        '<p class="muted small-text">' + matches.length + ' of ' + state.records.length + ' sessions shown</p>' +
+        '<div class="section-head"><p class="muted small-text">' + matches.length + ' of ' + state.records.length + ' sessions shown</p>' +
+          (f.skillId !== 'all' || f.mediaType !== 'all' || f.query
+            ? '<button type="button" class="link-btn" data-action="clear-filters">Clear filters</button>' : '') + '</div>' +
       '</div>' + body + '</section>';
   }
 
@@ -954,7 +979,8 @@
 
     let reviewHtml = '<p class="rating-display" aria-label="Rating ' + rating + ' out of 5">' + stars + '</p>' +
       '<p class="detail-text">' + escapeHtml(review.note || 'No self-review note yet.') + '</p>' +
-      '<button type="button" class="secondary-btn small-btn" data-action="edit-review">Edit self-review</button>';
+      '<button type="button" class="secondary-btn small-btn" data-action="edit-review">' +
+        icon('spark', 15) + ' Edit self-review</button>';
     if (state.editingReview) {
       const ratingButtons = [1, 2, 3, 4, 5].map(n =>
         '<button type="button" class="rating-btn' + (state.reviewDraft.rating === n ? ' selected' : '') + '"' +
@@ -967,22 +993,24 @@
           escapeHtml(state.reviewDraft.note) + '</textarea>' +
         '<span class="field-label">Rating</span><div class="rating-row">' + ratingButtons + '</div>' +
         '<div class="review-actions">' +
-          '<button type="submit" class="primary-btn small-btn">Save review</button>' +
+          '<button type="submit" class="primary-btn small-btn">' + icon('check', 15) + ' Save review</button>' +
           '<button type="button" class="secondary-btn small-btn" data-action="cancel-review">Cancel</button>' +
         '</div></form>';
     }
 
     return '<section class="screen">' +
-      '<div class="detail-hero"><span class="detail-icon">' + escapeHtml(record.skillIcon || '✦') + '</span>' +
-        '<div><h2>' + escapeHtml(record.skillName || 'Practice') + '</h2>' +
-        '<p class="muted">' + escapeHtml(formatDateLabel(record.date)) + ' · ' +
-        (record.durationMinutes || 0) + ' min · ' + escapeHtml(mediaBadge(record.mediaType)) + '</p></div></div>' +
-      (record.caption ? '<div class="form-card"><h3 class="section-title">Caption</h3><p class="detail-text">' +
-        escapeHtml(record.caption) + '</p></div>' : '') +
-      '<div class="form-card"><h3 class="section-title">Practice media</h3>' + mediaHtml + '</div>' +
-      '<div class="form-card"><h3 class="section-title">Self-review</h3>' + reviewHtml + '</div>' +
+      '<div class="detail-hero-card animate-in">' +
+        '<div class="detail-hero"><span class="detail-icon">' + escapeHtml(record.skillIcon || '✦') + '</span>' +
+          '<div><p class="eyebrow">Practice detail</p><h2>' + escapeHtml(record.skillName || 'Practice') + '</h2>' +
+          '<p class="muted">' + escapeHtml(formatDateLabel(record.date)) + ' · ' +
+          (record.durationMinutes || 0) + ' min</p></div></div>' +
+        '<span class="tag detail-media-tag">' + mediaIcon(record.mediaType) + ' ' + mediaBadge(record.mediaType) + '</span>' +
+        (record.caption ? '<p class="detail-caption">' + escapeHtml(record.caption) + '</p>' : '') +
+      '</div>' +
+      '<div class="card"><h3 class="section-title">Practice media</h3>' + mediaHtml + '</div>' +
+      '<div class="card"><h3 class="section-title">Self-review</h3>' + reviewHtml + '</div>' +
       '<button type="button" class="danger-btn full-width" data-action="delete-record" data-id="' +
-        escapeHtml(record.id) + '">Delete practice record</button>' +
+        escapeHtml(record.id) + '">' + icon('trash', 16) + ' Delete practice record</button>' +
       '</section>';
   }
 
@@ -999,8 +1027,10 @@
       revokeDetailUrl();
       state.viewingRecordId = null;
       navigate('history', null);
+      toast('Practice record deleted.', 'error');
     } catch (err) {
       console.error('Delete failed:', err);
+      toast('Could not delete record.', 'error');
     }
   }
 
@@ -1040,8 +1070,10 @@
       await refreshRecords();
       state.editingReview = false;
       render();
+      toast('Self-review saved.', 'success');
     } catch (err) {
       console.error('Saving review failed:', err);
+      toast('Could not save self-review.', 'error');
     }
   }
 
@@ -1187,11 +1219,17 @@
         main.innerHTML = renderHistoryView();
         const filterSkill = document.getElementById('filter-skill');
         const filterMedia = document.getElementById('filter-media');
+        const filterSearch = document.getElementById('filter-search');
         if (filterSkill) filterSkill.addEventListener('change', function () {
           state.historyFilter.skillId = this.value; render();
         });
         if (filterMedia) filterMedia.addEventListener('change', function () {
           state.historyFilter.mediaType = this.value; render();
+        });
+        if (filterSearch) filterSearch.addEventListener('input', function () {
+          state.historyFilter.query = this.value; render();
+          const el = document.getElementById('filter-search');
+          if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
         });
         break;
       case 'progress':
@@ -1244,6 +1282,10 @@
     else if (action === 'edit-review') startEditReview();
     else if (action === 'cancel-review') cancelEditReview();
     else if (action === 'set-rating') setRating(target.getAttribute('data-rating'));
+    else if (action === 'clear-filters') {
+      state.historyFilter = { skillId: 'all', mediaType: 'all', query: '' };
+      render();
+    }
   }
 
   async function init() {
