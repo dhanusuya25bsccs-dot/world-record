@@ -712,6 +712,48 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 .card .section-title { margin-bottom: 10px; }
 
+/* ---------- Premium progress & charts ---------- */
+.progress-hero {
+  padding: 18px;
+  border-radius: var(--radius-lg);
+  background: var(--grad-hero);
+  color: #fff;
+  box-shadow: 0 14px 30px rgba(108, 77, 246, .26);
+}
+.progress-hero h2 { margin: 0 0 14px; font-size: 22px; font-weight: 800; letter-spacing: -.03em; }
+.progress-hero .eyebrow { color: rgba(255, 255, 255, .82); }
+.progress-hero-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.progress-hero-stats div {
+  padding: 10px 4px; border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, .16); text-align: center;
+}
+.progress-hero-stats strong { display: block; font-size: 19px; font-weight: 800; }
+.progress-hero-stats span { font-size: 10px; opacity: .85; }
+.consistency-strip { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; margin-top: 10px; }
+.day-cell { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 9px; color: var(--muted); }
+.day-cell i {
+  width: 100%; height: 22px; border-radius: 6px; display: block;
+  background: var(--surface-2); border: 1px solid var(--border);
+  transition: transform .2s var(--ease), background .2s;
+}
+.day-cell.active i {
+  background: var(--grad-primary); border-color: transparent;
+  box-shadow: 0 3px 8px rgba(108, 77, 246, .25);
+}
+.progress-compare-card { gap: 12px; }
+.compare-card { display: flex; flex-direction: column; gap: 4px; }
+.mini-meter { height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; margin: 4px 0 6px; }
+.mini-meter-fill { height: 100%; border-radius: 999px; background: var(--grad-primary); transition: width .6s var(--ease); }
+.mini-chip-row { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
+.mini-chip {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 6px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border);
+  font-size: 10px; color: var(--muted);
+}
+.delta-pill.positive { background: color-mix(in srgb, var(--success) 16%, var(--surface)); color: var(--success); }
+.delta-pill.negative { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--accent); }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 360px) {
   .app-content { padding: 12px; }

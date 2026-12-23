@@ -1104,34 +1104,79 @@
     return { sessions: items.length, minutes: minutes, byMedia: byMedia, notes: notes, avgRating: avgRating };
   }
 
-  function compareCard(label, date, stats) {
+  function compareCard(label, date, stats, scale) {
+    const mediaChips = ['photo', 'audio', 'video'].map(t =>
+      '<span class="mini-chip">' + mediaIcon(t) + ' ' + stats.byMedia[t] + '</span>').join('');
     return '<div class="compare-card"><p class="eyebrow">' + escapeHtml(label) + '</p>' +
       '<h3>' + escapeHtml(formatDateLabel(date)) + '</h3>' +
       '<div class="compare-metrics"><div><strong>' + stats.sessions + '</strong><span>Sessions</span></div>' +
       '<div><strong>' + stats.minutes + '</strong><span>Minutes</span></div></div>' +
-      '<p class="muted small-text">Media: ' +
-        ['photo', 'audio', 'video'].map(t => stats.byMedia[t] + ' ' + t).join(' · ') +
-        (stats.byMedia.none ? ' · ' + stats.byMedia.none + ' no media' : '') + '</p>' +
+      '<div class="mini-meter"><div class="mini-meter-fill" style="width:' +
+        Math.round((stats.minutes / scale) * 100) + '%"></div></div>' +
+      '<div class="mini-chip-row">' + mediaChips + '</div>' +
       '<p class="muted small-text">Reviews: ' + stats.notes + ' · Avg rating: ' + stats.avgRating + '</p>' +
       '</div>';
+  }
+
+  function consistencyStrip() {
+    const dateSet = new Set((state.records || []).map(r => r.date).filter(Boolean));
+    const cells = [];
+    const now = new Date();
+    now.setHours(12, 0, 0, 0);
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(d.getDate() - i);
+      const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
+        '-' + String(d.getDate()).padStart(2, '0');
+      const active = dateSet.has(iso);
+      cells.push('<div class="day-cell' + (active ? ' active' : '') + '" title="' +
+        escapeHtml(formatDateLabel(iso)) + '"><span>' +
+        d.toLocaleDateString(undefined, { weekday: 'narrow' }) + '</span>' +
+        '<i aria-label="' + (active ? 'Practiced' : 'No practice') + '"></i></div>');
+    }
+    return cells.join('');
   }
 
   function renderProgressView() {
     ensureCompareDates();
     const dates = uniqueDates();
+    const stats = computeStats();
+    const allRatings = (state.records || [])
+      .map(r => Number(r.selfReview && r.selfReview.rating) || 0).filter(n => n > 0);
+    const avgAll = allRatings.length
+      ? (allRatings.reduce((a, b) => a + b, 0) / allRatings.length).toFixed(1) : '—';
+
     if (!dates.length) {
-      return '<section class="screen"><div class="empty-state"><div class="empty-icon" aria-hidden="true">◫</div>' +
+      return '<section class="screen"><div class="empty-state"><div class="empty-icon" aria-hidden="true">' +
+        icon('chart', 32) + '</div>' +
         '<h2>No progress to compare yet</h2>' +
         '<p class="muted">Log practice sessions on different dates, then come back to compare them.</p>' +
-        '<button type="button" class="primary-btn small-btn" data-action="nav" data-tab="log">＋ Log Practice</button></div></section>';
+        '<button type="button" class="primary-btn small-btn" data-action="nav" data-tab="log">' +
+          icon('plus', 16) + ' Log Practice</button></div></section>';
     }
 
     const from = statsForDate(state.compare.fromDate);
     const to = statsForDate(state.compare.toDate);
     const deltaMinutes = to.minutes - from.minutes;
     const deltaSessions = to.sessions - from.sessions;
-    const deltaText = (deltaMinutes >= 0 ? '+' : '') + deltaMinutes + ' min · ' +
+    const positive = deltaMinutes >= 0;
+    const deltaText = (positive ? '▲ +' : '▼ ') + deltaMinutes + ' min · ' +
       (deltaSessions >= 0 ? '+' : '') + deltaSessions + ' sessions';
+    const scale = Math.max(1, from.minutes, to.minutes);
+
+    const skills = state.settings.skills || [];
+    const bySkill = skills.map(s => ({
+      name: s.name, icon: s.icon, color: s.color || '#7c5cff',
+      minutes: (state.records || []).filter(r => r.skillId === s.id)
+        .reduce((sum, r) => sum + (Number(r.durationMinutes) || 0), 0)
+    })).filter(s => s.minutes > 0).sort((a, b) => b.minutes - a.minutes);
+    const maxSkillMinutes = Math.max(1, ...bySkill.map(s => s.minutes));
+    const skillBars = bySkill.length ? bySkill.map(s =>
+      '<div class="bar-row"><div class="bar-label"><span>' + (s.icon || '✦') + ' ' + escapeHtml(s.name) +
+        '</span><small>' + s.minutes + ' min</small></div>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' +
+        Math.round((s.minutes / maxSkillMinutes) * 100) + '%;background:' + escapeHtml(s.color) + '"></div></div></div>'
+    ).join('') : '<p class="muted small-text">No skill minutes yet.</p>';
 
     const maxMinutes = Math.max(1, ...dates.map(d => statsForDate(d).minutes));
     const bars = dates.map(d => {
@@ -1143,7 +1188,17 @@
     }).join('');
 
     return '<section class="screen">' +
-      '<div class="form-card"><h3 class="section-title">Compare two dates</h3>' +
+      '<div class="progress-hero animate-in"><p class="eyebrow">Progress insights</p>' +
+        '<h2>Compare your practice</h2>' +
+        '<div class="progress-hero-stats"><div><strong>' + stats.sessions + '</strong><span>Sessions</span></div>' +
+        '<div><strong>' + stats.minutes + '</strong><span>Minutes</span></div>' +
+        '<div><strong>' + stats.days + '</strong><span>Days</span></div>' +
+        '<div><strong>' + avgAll + '</strong><span>Avg ★</span></div></div>' +
+      '</div>' +
+      '<div class="card"><div class="section-head"><h3 class="section-title">Last 14 days</h3>' +
+        '<span class="muted small-text">' + stats.streak + '-day streak</span></div>' +
+        '<div class="consistency-strip">' + consistencyStrip() + '</div></div>' +
+      '<div class="card progress-compare-card"><h3 class="section-title">Compare two dates</h3>' +
         '<div class="two-col">' +
           '<div><label class="field-label" for="compare-from">From date</label>' +
             '<input id="compare-from" type="date" value="' + escapeHtml(state.compare.fromDate) + '"></div>' +
@@ -1151,14 +1206,16 @@
             '<input id="compare-to" type="date" value="' + escapeHtml(state.compare.toDate) + '"></div>' +
         '</div>' +
         '<div class="compare-grid">' +
-          compareCard('From', state.compare.fromDate, from) +
-          compareCard('To', state.compare.toDate, to) +
+          compareCard('From', state.compare.fromDate, from, scale) +
+          compareCard('To', state.compare.toDate, to, scale) +
         '</div>' +
-        '<p class="delta-pill">Change: ' + escapeHtml(deltaText) + '</p>' +
+        '<p class="delta-pill' + (positive ? ' positive' : ' negative') + '">Change: ' + escapeHtml(deltaText) + '</p>' +
       '</div>' +
-      '<div class="form-card"><h3 class="section-title">Practice minutes across dates</h3>' +
-        '<div class="bar-chart">' + bars + '</div>' +
-      '</div></section>';
+      '<div class="card"><h3 class="section-title">Practice minutes across dates</h3>' +
+        '<div class="bar-chart">' + bars + '</div></div>' +
+      '<div class="card"><h3 class="section-title">Minutes by creative skill</h3>' +
+        '<div class="bar-chart">' + skillBars + '</div></div>' +
+      '</section>';
   }
 
   function render() {
