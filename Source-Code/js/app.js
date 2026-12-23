@@ -625,48 +625,87 @@
       escapeHtml(s.icon + ' ' + s.name) + '</option>'
     ).join('');
 
+    const tileMeta = {
+      photo: { label: 'Photo', icon: 'camera' },
+      audio: { label: 'Audio', icon: 'mic' },
+      video: { label: 'Video', icon: 'video' },
+      none: { label: 'None', icon: 'check' }
+    };
     const typeButtons = ['photo', 'audio', 'video', 'none'].map(type =>
-      '<button type="button" class="type-btn' + (draft.mediaType === type ? ' selected' : '') + '"' +
+      '<button type="button" class="media-tile' + (draft.mediaType === type ? ' selected' : '') + '"' +
       ' data-action="media-type" data-media-type="' + type + '" aria-pressed="' +
       (draft.mediaType === type ? 'true' : 'false') + '">' +
-      ({ photo: '📷 Photo', audio: '🎤 Audio', video: '🎬 Video', none: '✖ None' })[type] + '</button>'
+      icon(tileMeta[type].icon, 22) + '<span>' + tileMeta[type].label + '</span></button>'
     ).join('');
 
     let actions = '';
     if (draft.mediaType !== 'none') {
       const captureLabel = draft.mediaType === 'photo' ? 'Take photo' : null;
       actions = '<div class="media-actions">' +
-        (captureLabel ? '<button type="button" class="secondary-btn small-btn" data-action="capture-media">' + captureLabel + '</button>' : '') +
-        '<button type="button" class="secondary-btn small-btn" data-action="pick-media">Choose file</button>' +
+        (captureLabel ? '<button type="button" class="secondary-btn small-btn" data-action="capture-media">' +
+          icon('camera', 15) + captureLabel + '</button>' : '') +
+        '<button type="button" class="secondary-btn small-btn" data-action="pick-media">' +
+          icon('image', 15) + 'Choose file</button>' +
         ((draft.mediaType === 'audio' || draft.mediaType === 'video')
-          ? '<button type="button" class="secondary-btn small-btn" data-action="toggle-record"' +
-            ' id="record-btn">' + (draft.recording ? '■ Stop (' + draft.recordingSeconds + 's)' : '● Record ' + draft.mediaType) + '</button>'
+          ? '<button type="button" class="record-btn' + (draft.recording ? ' recording' : '') + '"' +
+            ' data-action="toggle-record" id="record-btn">' +
+            (draft.recording
+              ? '<span class="rec-dot" aria-hidden="true"></span> Stop (' + draft.recordingSeconds + 's)'
+              : '<span class="rec-dot" aria-hidden="true"></span> Record ' + draft.mediaType) + '</button>'
           : '') +
         '</div>';
     }
 
+    const dropZone = draft.mediaType === 'none' ? '' :
+      '<div id="media-drop-zone" class="drop-zone' + (draft.mediaBlob ? ' has-media' : '') + '">' +
+        '<div class="drop-icon" aria-hidden="true">' + icon(tileMeta[draft.mediaType].icon, 24) + '</div>' +
+        '<div class="drop-copy"><strong>' + (draft.mediaBlob ? 'Media ready to save' : 'Add ' + draft.mediaType + ' evidence') + '</strong>' +
+          '<span class="muted small-text">' + (draft.mediaBlob ? 'Preview and replace it below.' : 'Drop a file here or use the buttons below.') + '</span></div>' +
+      '</div>';
+
     return '<section class="screen">' +
+      '<div class="log-intro animate-in"><div class="log-intro-icon" aria-hidden="true">' + icon('spark', 22) + '</div>' +
+        '<div><p class="eyebrow">Practice journal</p><h2>Capture this session</h2>' +
+        '<p class="muted small-text">Add a photo, audio clip, or video to remember how you grew.</p></div></div>' +
       '<form id="log-form" class="form-card" novalidate>' +
-        '<div class="two-col">' +
-          '<div><label class="field-label" for="log-skill">Skill</label>' +
-            '<select id="log-skill" name="skill">' + skillOptions + '</select></div>' +
-          '<div><label class="field-label" for="log-date">Date</label>' +
-            '<input id="log-date" type="date" value="' + escapeHtml(fields['log-date'] || todayISO()) + '"></div>' +
+        '<div class="card log-section"><h3 class="section-title">1. Session details</h3>' +
+          '<div class="two-col">' +
+            '<div><label class="field-label" for="log-skill">Skill</label>' +
+              '<select id="log-skill" name="skill">' + skillOptions + '</select></div>' +
+            '<div><label class="field-label" for="log-date">Date</label>' +
+              '<input id="log-date" type="date" value="' + escapeHtml(fields['log-date'] || todayISO()) + '"></div>' +
+          '</div>' +
+          '<div><label class="field-label" for="log-duration">Duration (minutes)</label>' +
+            '<input id="log-duration" type="number" inputmode="numeric" min="1" max="1440" value="' +
+            escapeHtml(fields['log-duration'] || '30') + '"></div>' +
         '</div>' +
-        '<div><label class="field-label" for="log-duration">Duration (minutes)</label>' +
-          '<input id="log-duration" type="number" inputmode="numeric" min="1" max="1440" value="' +
-          escapeHtml(fields['log-duration'] || '30') + '"></div>' +
-        '<div><span class="field-label">Practice media</span><div class="type-row">' + typeButtons + '</div></div>' +
-        '<div class="media-box">' + renderLogMediaPreview() + actions + '</div>' +
-        '<div><label class="field-label" for="log-caption">Caption (optional)</label>' +
-          '<input id="log-caption" type="text" maxlength="120" placeholder="What did you work on?"' +
-          ' value="' + escapeHtml(fields['log-caption'] || '') + '"></div>' +
-        '<div><label class="field-label" for="log-note">Self-review note (optional)</label>' +
-          '<textarea id="log-note" rows="3" maxlength="1000" placeholder="What went well? What would you change next time?">' +
-          escapeHtml(fields['log-note'] || '') + '</textarea></div>' +
+        '<div class="card log-section"><h3 class="section-title">2. Practice media</h3>' +
+          '<div class="media-tiles">' + typeButtons + '</div>' +
+          dropZone +
+          '<div class="media-box">' + renderLogMediaPreview() + actions + '</div>' +
+        '</div>' +
+        '<div class="card log-section"><h3 class="section-title">3. Reflection</h3>' +
+          '<div><label class="field-label" for="log-caption">Caption (optional)</label>' +
+            '<input id="log-caption" type="text" maxlength="120" placeholder="What did you work on?"' +
+            ' value="' + escapeHtml(fields['log-caption'] || '') + '"></div>' +
+          '<div><label class="field-label" for="log-note">Self-review note (optional)</label>' +
+            '<textarea id="log-note" rows="3" maxlength="1000" placeholder="What went well? What would you change next time?">' +
+            escapeHtml(fields['log-note'] || '') + '</textarea></div>' +
+        '</div>' +
         '<p id="log-status" class="form-status" role="status"></p>' +
-        '<button type="submit" class="primary-btn full-width">Save practice record</button>' +
+        '<button type="submit" class="primary-btn full-width">' + icon('check', 18) + ' Save practice record</button>' +
       '</form></section>';
+  }
+
+  function handleMediaDrop(event) {
+    const zone = event.target.closest('#media-drop-zone');
+    if (!zone || state.logDraft.mediaType === 'none') return;
+    event.preventDefault();
+    zone.classList.remove('dragover');
+    const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+    if (!file) return;
+    captureLogFields();
+    attachLogMedia(file, file.name);
   }
 
   function setLogStatus(text, isError) {
@@ -737,7 +776,7 @@
       draft.recordingTimer = global.setInterval(function () {
         draft.recordingSeconds += 1;
         const btn = document.getElementById('record-btn');
-        if (btn) btn.textContent = '■ Stop (' + draft.recordingSeconds + 's)';
+        if (btn) btn.innerHTML = '<span class="rec-dot" aria-hidden="true"></span> Stop (' + draft.recordingSeconds + 's)';
       }, 1000);
     } catch (err) {
       setLogStatus(err.message, true);
@@ -1134,6 +1173,15 @@
           logForm.addEventListener('input', captureLogFields);
           logForm.addEventListener('change', captureLogFields);
         }
+        const dropZone = document.getElementById('media-drop-zone');
+        if (dropZone) {
+          dropZone.addEventListener('dragover', function (e) {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+          });
+          dropZone.addEventListener('dragleave', function () { dropZone.classList.remove('dragover'); });
+          dropZone.addEventListener('drop', handleMediaDrop);
+        }
         break;
       case 'history':
         main.innerHTML = renderHistoryView();
@@ -1236,6 +1284,7 @@
     addCustomSkill: addCustomSkill,
     removeCustomSkill: removeCustomSkill,
     setLogMediaType: setLogMediaType,
+    handleMediaDrop: handleMediaDrop,
     attachLogMedia: attachLogMedia,
     saveLogForm: saveLogForm,
     refreshRecords: refreshRecords,
