@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [11dbbc0] - 2026-12-23 22:06:53 IST
+
+- **Progression**: `ca47d92` --> `1857b78` --> `11dbbc0`
+- **Old Commit Hash**: `ca47d92` (changelog commit: `1857b78`)
+- **New Commit Hash**: `11dbbc0`
+- **Timestamp (IST)**: `2026-12-23 22:06:53 IST`
+- **Commit Message**: `feat(auth): add user accounts and per-user data isolation`
+
+### Progression Summary
+Added js/auth.js with local signup, login, logout, sessions, and salted PBKDF2-SHA256 password hashing.
+Upgraded IndexedDB to v2 with a userId index and user-scoped profile/settings keys in js/db.js.
+Implemented non-destructive legacy migration that tags v1 records and transfers them to the first registered user while keeping original keys.
+Verified the original 18-check smoke suite plus auth registration, login/logout, isolation, cross-user delete blocking, and legacy claim with zero console errors.
+
+### Keylogger Report
+Keylogger check reported BUILT no, RUNNING no, LOGGING no with no .log files in logs/.
+Auth and user-scoped storage were implemented directly in Source-Code/ and verified via Chrome DevTools Protocol.
+No keylogger session was active for this checkpoint, so no keystroke log comparison is available.
+Keylogger Report reflects actual status without inventing session logs.
+
+---
+
 ## [ca47d92] - 2026-12-23 21:51:24 IST
 
 - **Progression**: `0eec6eb` --> `03bb9ca` --> `ca47d92`
