@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [0eec6eb] - 2026-12-23 21:49:39 IST
+
+- **Progression**: `9c6998c` --> `c4889d6` --> `0eec6eb`
+- **Old Commit Hash**: `9c6998c` (changelog commit: `c4889d6`)
+- **New Commit Hash**: `0eec6eb`
+- **Timestamp (IST)**: `2026-12-23 21:49:39 IST`
+- **Commit Message**: `fix(app): polish validation responsive layout and empty states`
+
+### Progression Summary
+Stopped active recordings on navigation, added Escape-to-go-back, last-practice info on Home, and Log CTAs in empty states.
+Improved responsive layout for narrow phones and desktop framing with accessible focus outlines and reduced-motion support.
+Added an in-browser functional smoke test suite with 18 assertions that backs up and restores local data.
+Captured real Chrome screenshot assets/screenshots/06-polished-home.png; verified 18/18 checks passed with zero console errors.
+
+### Keylogger Report
+Keylogger status remains BUILT no, RUNNING no, LOGGING no with no .log files in logs/.
+Polish changes and the smoke test suite were implemented in Source-Code/ and verified in Chrome via DevTools Protocol.
+No keylogger session was active for this milestone, so no keystroke log comparison is available.
+Keylogger Report states the actual status without fabricating session logs.
+
+---
+
 ## [9c6998c] - 2026-12-23 21:46:25 IST
 
 - **Progression**: `0c11073` --> `537ecf9` --> `9c6998c`
