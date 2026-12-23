@@ -21,6 +21,9 @@
     historyFilter: { skillId: 'all', mediaType: 'all' },
     viewingRecordId: null,
     detailPreviewUrl: null,
+    editingReview: false,
+    reviewDraft: { note: '', rating: 0 },
+    compare: { fromDate: '', toDate: '' },
     logDraft: {
       mediaType: 'photo',
       mediaBlob: null,
@@ -318,8 +321,10 @@
 
   function revokePreviewUrl() {
     if (state.logDraft.previewUrl) {
-      global.URL.revokeObjectURL(state.logDraft.previewUrl);
+      const oldUrl = state.logDraft.previewUrl;
       state.logDraft.previewUrl = null;
+      // Defer revocation so media elements still loading the old URL finish cleanly.
+      global.setTimeout(function () { global.URL.revokeObjectURL(oldUrl); }, 2000);
     }
   }
 
@@ -612,8 +617,9 @@
 
   function revokeDetailUrl() {
     if (state.detailPreviewUrl) {
-      global.URL.revokeObjectURL(state.detailPreviewUrl);
+      const oldUrl = state.detailPreviewUrl;
       state.detailPreviewUrl = null;
+      global.setTimeout(function () { global.URL.revokeObjectURL(oldUrl); }, 2000);
     }
   }
 
@@ -643,6 +649,26 @@
     const rating = Number(review.rating) || 0;
     const stars = rating ? '★'.repeat(rating) + '☆'.repeat(5 - rating) : 'Not rated yet';
 
+    let reviewHtml = '<p class="rating-display" aria-label="Rating ' + rating + ' out of 5">' + stars + '</p>' +
+      '<p class="detail-text">' + escapeHtml(review.note || 'No self-review note yet.') + '</p>' +
+      '<button type="button" class="secondary-btn small-btn" data-action="edit-review">Edit self-review</button>';
+    if (state.editingReview) {
+      const ratingButtons = [1, 2, 3, 4, 5].map(n =>
+        '<button type="button" class="rating-btn' + (state.reviewDraft.rating === n ? ' selected' : '') + '"' +
+        ' data-action="set-rating" data-rating="' + n + '" aria-pressed="' +
+        (state.reviewDraft.rating === n ? 'true' : 'false') + '">' + n + '★</button>'
+      ).join('');
+      reviewHtml = '<form id="review-form" class="review-form">' +
+        '<label class="field-label" for="review-note">Self-review note</label>' +
+        '<textarea id="review-note" rows="4" maxlength="1000" placeholder="What went well? What would you improve?">' +
+          escapeHtml(state.reviewDraft.note) + '</textarea>' +
+        '<span class="field-label">Rating</span><div class="rating-row">' + ratingButtons + '</div>' +
+        '<div class="review-actions">' +
+          '<button type="submit" class="primary-btn small-btn">Save review</button>' +
+          '<button type="button" class="secondary-btn small-btn" data-action="cancel-review">Cancel</button>' +
+        '</div></form>';
+    }
+
     return '<section class="screen">' +
       '<div class="detail-hero"><span class="detail-icon">' + escapeHtml(record.skillIcon || '✦') + '</span>' +
         '<div><h2>' + escapeHtml(record.skillName || 'Practice') + '</h2>' +
@@ -651,11 +677,7 @@
       (record.caption ? '<div class="form-card"><h3 class="section-title">Caption</h3><p class="detail-text">' +
         escapeHtml(record.caption) + '</p></div>' : '') +
       '<div class="form-card"><h3 class="section-title">Practice media</h3>' + mediaHtml + '</div>' +
-      '<div class="form-card"><h3 class="section-title">Self-review</h3>' +
-        '<p class="rating-display" aria-label="Rating ' + rating + ' out of 5">' + stars + '</p>' +
-        '<p class="detail-text">' + escapeHtml(review.note || 'No self-review note yet.') + '</p>' +
-        '<button type="button" class="secondary-btn small-btn" data-action="edit-review">Edit self-review</button>' +
-      '</div>' +
+      '<div class="form-card"><h3 class="section-title">Self-review</h3>' + reviewHtml + '</div>' +
       '<button type="button" class="danger-btn full-width" data-action="delete-record" data-id="' +
         escapeHtml(record.id) + '">Delete practice record</button>' +
       '</section>';
@@ -679,6 +701,130 @@
     }
   }
 
+  function startEditReview() {
+    const record = (state.records || []).find(r => r.id === state.viewingRecordId);
+    if (!record) return;
+    const review = record.selfReview || {};
+    state.reviewDraft = { note: review.note || '', rating: Number(review.rating) || 0 };
+    state.editingReview = true;
+    render();
+  }
+
+  function cancelEditReview() {
+    state.editingReview = false;
+    render();
+  }
+
+  function setRating(value) {
+    const noteEl = document.getElementById('review-note');
+    if (noteEl) state.reviewDraft.note = noteEl.value;
+    state.reviewDraft.rating = Number(value) || 0;
+    render();
+  }
+
+  async function saveReviewForm(event) {
+    event.preventDefault();
+    const noteEl = document.getElementById('review-note');
+    const record = (state.records || []).find(r => r.id === state.viewingRecordId);
+    if (!record) return;
+    record.selfReview = {
+      note: (noteEl ? noteEl.value : state.reviewDraft.note).trim(),
+      rating: state.reviewDraft.rating,
+      updatedAt: new Date().toISOString()
+    };
+    try {
+      await DB.putRecord(record);
+      await refreshRecords();
+      state.editingReview = false;
+      render();
+    } catch (err) {
+      console.error('Saving review failed:', err);
+    }
+  }
+
+  function uniqueDates() {
+    return Array.from(new Set((state.records || []).map(r => r.date).filter(Boolean))).sort();
+  }
+
+  function ensureCompareDates() {
+    const dates = uniqueDates();
+    if (!state.compare.fromDate) state.compare.fromDate = dates[0] || todayISO();
+    if (!state.compare.toDate) state.compare.toDate = dates[dates.length - 1] || todayISO();
+  }
+
+  function statsForDate(date) {
+    const items = (state.records || []).filter(r => r.date === date);
+    const minutes = items.reduce((sum, r) => sum + (Number(r.durationMinutes) || 0), 0);
+    const byMedia = { photo: 0, audio: 0, video: 0, none: 0 };
+    const ratings = [];
+    let notes = 0;
+    items.forEach(r => {
+      if (byMedia[r.mediaType] !== undefined) byMedia[r.mediaType] += 1;
+      if (r.selfReview && r.selfReview.note) notes += 1;
+      if (r.selfReview && Number(r.selfReview.rating) > 0) ratings.push(Number(r.selfReview.rating));
+    });
+    const avgRating = ratings.length
+      ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1)
+      : '—';
+    return { sessions: items.length, minutes: minutes, byMedia: byMedia, notes: notes, avgRating: avgRating };
+  }
+
+  function compareCard(label, date, stats) {
+    return '<div class="compare-card"><p class="eyebrow">' + escapeHtml(label) + '</p>' +
+      '<h3>' + escapeHtml(formatDateLabel(date)) + '</h3>' +
+      '<div class="compare-metrics"><div><strong>' + stats.sessions + '</strong><span>Sessions</span></div>' +
+      '<div><strong>' + stats.minutes + '</strong><span>Minutes</span></div></div>' +
+      '<p class="muted small-text">Media: ' +
+        ['photo', 'audio', 'video'].map(t => stats.byMedia[t] + ' ' + t).join(' · ') +
+        (stats.byMedia.none ? ' · ' + stats.byMedia.none + ' no media' : '') + '</p>' +
+      '<p class="muted small-text">Reviews: ' + stats.notes + ' · Avg rating: ' + stats.avgRating + '</p>' +
+      '</div>';
+  }
+
+  function renderProgressView() {
+    ensureCompareDates();
+    const dates = uniqueDates();
+    if (!dates.length) {
+      return '<section class="screen"><div class="empty-state"><div class="empty-icon" aria-hidden="true">◫</div>' +
+        '<h2>No progress to compare yet</h2>' +
+        '<p class="muted">Log practice sessions on different dates, then come back to compare them.</p></div></section>';
+    }
+
+    const from = statsForDate(state.compare.fromDate);
+    const to = statsForDate(state.compare.toDate);
+    const deltaMinutes = to.minutes - from.minutes;
+    const deltaSessions = to.sessions - from.sessions;
+    const deltaText = (deltaMinutes >= 0 ? '+' : '') + deltaMinutes + ' min · ' +
+      (deltaSessions >= 0 ? '+' : '') + deltaSessions + ' sessions';
+
+    const maxMinutes = Math.max(1, ...dates.map(d => statsForDate(d).minutes));
+    const bars = dates.map(d => {
+      const s = statsForDate(d);
+      const pct = Math.round((s.minutes / maxMinutes) * 100);
+      return '<div class="bar-row"><div class="bar-label"><span>' + escapeHtml(formatDateLabel(d)) +
+        '</span><small>' + s.minutes + ' min · ' + s.sessions + ' session' + (s.sessions === 1 ? '' : 's') + '</small></div>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%"></div></div></div>';
+    }).join('');
+
+    return '<section class="screen">' +
+      '<div class="form-card"><h3 class="section-title">Compare two dates</h3>' +
+        '<div class="two-col">' +
+          '<div><label class="field-label" for="compare-from">From date</label>' +
+            '<input id="compare-from" type="date" value="' + escapeHtml(state.compare.fromDate) + '"></div>' +
+          '<div><label class="field-label" for="compare-to">To date</label>' +
+            '<input id="compare-to" type="date" value="' + escapeHtml(state.compare.toDate) + '"></div>' +
+        '</div>' +
+        '<div class="compare-grid">' +
+          compareCard('From', state.compare.fromDate, from) +
+          compareCard('To', state.compare.toDate, to) +
+        '</div>' +
+        '<p class="delta-pill">Change: ' + escapeHtml(deltaText) + '</p>' +
+      '</div>' +
+      '<div class="form-card"><h3 class="section-title">Practice minutes across dates</h3>' +
+        '<div class="bar-chart">' + bars + '</div>' +
+      '</div></section>';
+  }
+
   function render() {
     const main = document.getElementById('main-content');
     const header = document.getElementById('app-header');
@@ -695,6 +841,8 @@
     }
     if (state.subview === 'record') {
       main.innerHTML = renderRecordView();
+      const reviewForm = document.getElementById('review-form');
+      if (reviewForm) reviewForm.addEventListener('submit', saveReviewForm);
       return;
     }
     switch (state.tab) {
@@ -719,7 +867,17 @@
           state.historyFilter.mediaType = this.value; render();
         });
         break;
-      case 'progress': main.innerHTML = renderPlaceholder('Progress', 'Progress comparison across dates arrives in the next milestone.'); break;
+      case 'progress':
+        main.innerHTML = renderProgressView();
+        const fromInput = document.getElementById('compare-from');
+        const toInput = document.getElementById('compare-to');
+        if (fromInput) fromInput.addEventListener('change', function () {
+          state.compare.fromDate = this.value; render();
+        });
+        if (toInput) toInput.addEventListener('change', function () {
+          state.compare.toDate = this.value; render();
+        });
+        break;
       default: main.innerHTML = renderHome();
     }
   }
@@ -743,6 +901,9 @@
     else if (action === 'toggle-record') toggleRecording();
     else if (action === 'open-record') openRecord(target.getAttribute('data-id'));
     else if (action === 'delete-record') deleteRecord(target.getAttribute('data-id'));
+    else if (action === 'edit-review') startEditReview();
+    else if (action === 'cancel-review') cancelEditReview();
+    else if (action === 'set-rating') setRating(target.getAttribute('data-rating'));
   }
 
   async function init() {
@@ -783,6 +944,10 @@
     openRecord: openRecord,
     deleteRecord: deleteRecord,
     filteredRecords: filteredRecords,
+    startEditReview: startEditReview,
+    setRating: setRating,
+    saveReviewForm: saveReviewForm,
+    statsForDate: statsForDate,
     render: render,
     init: init
   };

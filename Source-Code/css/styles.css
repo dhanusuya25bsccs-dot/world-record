@@ -520,3 +520,52 @@ button, input, textarea, select {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* Self-review editing */
+.review-form { display: flex; flex-direction: column; gap: 10px; }
+.rating-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.rating-btn {
+  border: 1px solid var(--color-outline);
+  border-radius: 999px;
+  padding: 7px 12px;
+  background: var(--color-surface);
+  font-size: 13px;
+  cursor: pointer;
+}
+.rating-btn.selected {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.review-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.primary-btn.small-btn { padding: 8px 16px; font-size: 13px; }
+
+/* Progress comparison */
+.compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.compare-card {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-outline-variant);
+}
+.compare-card .eyebrow { margin: 0 0 2px; font-size: 11px; text-transform: uppercase; color: var(--color-on-surface-variant); }
+.compare-card h3 { margin: 0 0 10px; font-size: 14px; }
+.compare-metrics { display: flex; gap: 12px; margin-bottom: 8px; }
+.compare-metrics strong { display: block; font-size: 22px; color: var(--color-primary); }
+.compare-metrics span { font-size: 11px; color: var(--color-on-surface-variant); }
+.compare-card p { margin: 4px 0 0; }
+.delta-pill {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.bar-chart { display: flex; flex-direction: column; gap: 10px; }
+.bar-label { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.bar-label small { color: var(--color-on-surface-variant); font-weight: 400; }
+.bar-track { height: 10px; border-radius: 999px; background: var(--color-surface); overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 999px; background: var(--color-primary); }
