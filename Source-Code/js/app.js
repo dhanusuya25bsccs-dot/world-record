@@ -18,6 +18,9 @@
     profile: DB.getProfile(),
     records: [],
     storageError: null,
+    historyFilter: { skillId: 'all', mediaType: 'all' },
+    viewingRecordId: null,
+    detailPreviewUrl: null,
     logDraft: {
       mediaType: 'photo',
       mediaBlob: null,
@@ -52,7 +55,9 @@
     state.tab = tab;
     state.subview = subview || null;
     if (!skipHash) {
-      const target = state.subview ? '#' + state.subview : '#' + state.tab;
+      const target = state.subview === 'record'
+        ? '#record/' + (state.viewingRecordId || '')
+        : state.subview ? '#' + state.subview : '#' + state.tab;
       if (global.location.hash !== target) global.location.hash = target;
     }
     render();
@@ -64,6 +69,10 @@
     if (hash === 'profile') {
       state.tab = 'home';
       state.subview = 'profile';
+    } else if (hash.startsWith('record/')) {
+      state.tab = 'history';
+      state.subview = 'record';
+      state.viewingRecordId = hash.slice('record/'.length);
     } else if (NAV_ITEMS.some(item => item.id === hash)) {
       state.tab = hash;
       state.subview = null;
@@ -89,7 +98,9 @@
       history: 'History',
       progress: 'Progress'
     };
-    const title = state.subview === 'profile' ? 'Profile & Skills' : (titles[state.tab] || 'SkillStreak');
+    const title = state.subview === 'profile' ? 'Profile & Skills'
+      : state.subview === 'record' ? 'Practice Detail'
+      : (titles[state.tab] || 'SkillStreak');
     const themeIcon = document.documentElement.getAttribute('data-theme') === 'dark' ? '☀' : '☾';
     const backButton = state.subview
       ? '<button type="button" class="icon-btn" data-action="back" aria-label="Back">←</button>'
@@ -524,6 +535,150 @@
     }
   }
 
+  function formatDateLabel(iso) {
+    const parts = String(iso || '').split('-');
+    if (parts.length !== 3) return iso || 'Unknown date';
+    const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if (isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function mediaBadge(type) {
+    const labels = { photo: '📷 Photo', audio: '🎤 Audio', video: '🎬 Video', none: 'No media' };
+    return labels[type] || 'No media';
+  }
+
+  function filteredRecords() {
+    const f = state.historyFilter;
+    return (state.records || []).filter(r => {
+      if (f.skillId !== 'all' && r.skillId !== f.skillId) return false;
+      if (f.mediaType !== 'all' && r.mediaType !== f.mediaType) return false;
+      return true;
+    });
+  }
+
+  function renderHistoryView() {
+    const f = state.historyFilter;
+    const skills = state.settings.skills || [];
+    const skillOptions = ['<option value="all">All skills</option>'].concat(
+      skills.map(s => '<option value="' + escapeHtml(s.id) + '"' +
+        (f.skillId === s.id ? ' selected' : '') + '>' + escapeHtml(s.icon + ' ' + s.name) + '</option>')
+    ).join('');
+    const mediaOptions = [
+      ['all', 'All media'], ['photo', '📷 Photo'], ['audio', '🎤 Audio'], ['video', '🎬 Video'], ['none', 'No media']
+    ].map(([val, label]) => '<option value="' + val + '"' +
+      (f.mediaType === val ? ' selected' : '') + '>' + label + '</option>').join('');
+
+    const matches = filteredRecords();
+    let body = '';
+    if (!matches.length) {
+      body = '<div class="empty-state"><div class="empty-icon" aria-hidden="true">☰</div>' +
+        '<h2>' + (state.records.length ? 'No matching sessions' : 'No practice yet') + '</h2>' +
+        '<p class="muted">' + (state.records.length
+          ? 'Try changing the skill or media filter.'
+          : 'Log your first photo, audio, or video practice session to start your timeline.') + '</p></div>';
+    } else {
+      const groups = new Map();
+      matches.forEach(r => {
+        const key = r.date || 'Unknown date';
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(r);
+      });
+      body = Array.from(groups.entries()).map(([date, items]) =>
+        '<div class="timeline-group"><h3 class="timeline-date">' + escapeHtml(formatDateLabel(date)) +
+        '<span class="date-count">' + items.length + '</span></h3><ul class="card-list">' +
+        items.map(r =>
+          '<li><button type="button" class="timeline-card" data-action="open-record" data-id="' +
+          escapeHtml(r.id) + '"><span class="row-icon">' + escapeHtml(r.skillIcon || '✦') + '</span>' +
+          '<span class="row-main"><strong>' + escapeHtml(r.skillName || 'Practice') + '</strong>' +
+          '<small>' + escapeHtml(r.caption || mediaBadge(r.mediaType)) + '</small>' +
+          '<span class="tag-row"><span class="tag">' + mediaBadge(r.mediaType) + '</span>' +
+          '<span class="tag">' + (r.durationMinutes || 0) + ' min</span>' +
+          (r.selfReview && r.selfReview.note ? '<span class="tag">✎ Review</span>' : '') +
+          '</span></span><span class="chevron" aria-hidden="true">›</span></button></li>'
+        ).join('') + '</ul></div>'
+      ).join('');
+    }
+
+    return '<section class="screen">' +
+      '<div class="form-card filter-card">' +
+        '<div class="two-col">' +
+          '<div><label class="field-label" for="filter-skill">Skill</label><select id="filter-skill">' + skillOptions + '</select></div>' +
+          '<div><label class="field-label" for="filter-media">Media</label><select id="filter-media">' + mediaOptions + '</select></div>' +
+        '</div>' +
+        '<p class="muted small-text">' + matches.length + ' of ' + state.records.length + ' sessions shown</p>' +
+      '</div>' + body + '</section>';
+  }
+
+  function revokeDetailUrl() {
+    if (state.detailPreviewUrl) {
+      global.URL.revokeObjectURL(state.detailPreviewUrl);
+      state.detailPreviewUrl = null;
+    }
+  }
+
+  function renderRecordView() {
+    revokeDetailUrl();
+    const record = (state.records || []).find(r => r.id === state.viewingRecordId);
+    if (!record) {
+      return '<section class="screen"><div class="empty-state"><div class="empty-icon">✦</div>' +
+        '<h2>Record not found</h2><p class="muted">This practice session is no longer on this device.</p>' +
+        '<button type="button" class="secondary-btn" data-action="back">Back to history</button></div></section>';
+    }
+    let mediaHtml = '<p class="muted small-text">No media attached to this session.</p>';
+    if (record.mediaBlob) {
+      const url = global.URL.createObjectURL(record.mediaBlob);
+      state.detailPreviewUrl = url;
+      if (record.mediaType === 'photo') {
+        mediaHtml = '<img class="media-preview" src="' + url + '" alt="' + escapeHtml(record.mediaName) + '">';
+      } else if (record.mediaType === 'audio') {
+        mediaHtml = '<audio class="media-player" controls src="' + url + '"></audio>';
+      } else if (record.mediaType === 'video') {
+        mediaHtml = '<video class="media-preview-video" controls src="' + url + '"></video>';
+      }
+      mediaHtml += '<p class="media-caption">' + escapeHtml(record.mediaName || 'Attached media') + '</p>';
+    }
+
+    const review = record.selfReview || {};
+    const rating = Number(review.rating) || 0;
+    const stars = rating ? '★'.repeat(rating) + '☆'.repeat(5 - rating) : 'Not rated yet';
+
+    return '<section class="screen">' +
+      '<div class="detail-hero"><span class="detail-icon">' + escapeHtml(record.skillIcon || '✦') + '</span>' +
+        '<div><h2>' + escapeHtml(record.skillName || 'Practice') + '</h2>' +
+        '<p class="muted">' + escapeHtml(formatDateLabel(record.date)) + ' · ' +
+        (record.durationMinutes || 0) + ' min · ' + escapeHtml(mediaBadge(record.mediaType)) + '</p></div></div>' +
+      (record.caption ? '<div class="form-card"><h3 class="section-title">Caption</h3><p class="detail-text">' +
+        escapeHtml(record.caption) + '</p></div>' : '') +
+      '<div class="form-card"><h3 class="section-title">Practice media</h3>' + mediaHtml + '</div>' +
+      '<div class="form-card"><h3 class="section-title">Self-review</h3>' +
+        '<p class="rating-display" aria-label="Rating ' + rating + ' out of 5">' + stars + '</p>' +
+        '<p class="detail-text">' + escapeHtml(review.note || 'No self-review note yet.') + '</p>' +
+        '<button type="button" class="secondary-btn small-btn" data-action="edit-review">Edit self-review</button>' +
+      '</div>' +
+      '<button type="button" class="danger-btn full-width" data-action="delete-record" data-id="' +
+        escapeHtml(record.id) + '">Delete practice record</button>' +
+      '</section>';
+  }
+
+  function openRecord(id) {
+    state.viewingRecordId = id;
+    navigate('history', 'record');
+  }
+
+  async function deleteRecord(id) {
+    if (!global.confirm('Delete this practice record and its attached media?')) return;
+    try {
+      await DB.deleteRecord(id);
+      await refreshRecords();
+      revokeDetailUrl();
+      state.viewingRecordId = null;
+      navigate('history', null);
+    } catch (err) {
+      console.error('Delete failed:', err);
+    }
+  }
+
   function render() {
     const main = document.getElementById('main-content');
     const header = document.getElementById('app-header');
@@ -538,6 +693,10 @@
       if (form) form.addEventListener('submit', saveProfileForm);
       return;
     }
+    if (state.subview === 'record') {
+      main.innerHTML = renderRecordView();
+      return;
+    }
     switch (state.tab) {
       case 'home': main.innerHTML = renderHome(); break;
       case 'log':
@@ -549,7 +708,17 @@
           logForm.addEventListener('change', captureLogFields);
         }
         break;
-      case 'history': main.innerHTML = renderPlaceholder('History', 'Your practice timeline arrives in the next milestone.'); break;
+      case 'history':
+        main.innerHTML = renderHistoryView();
+        const filterSkill = document.getElementById('filter-skill');
+        const filterMedia = document.getElementById('filter-media');
+        if (filterSkill) filterSkill.addEventListener('change', function () {
+          state.historyFilter.skillId = this.value; render();
+        });
+        if (filterMedia) filterMedia.addEventListener('change', function () {
+          state.historyFilter.mediaType = this.value; render();
+        });
+        break;
       case 'progress': main.innerHTML = renderPlaceholder('Progress', 'Progress comparison across dates arrives in the next milestone.'); break;
       default: main.innerHTML = renderHome();
     }
@@ -572,6 +741,8 @@
     else if (action === 'capture-media') pickLogMedia('environment');
     else if (action === 'clear-media') clearLogMedia();
     else if (action === 'toggle-record') toggleRecording();
+    else if (action === 'open-record') openRecord(target.getAttribute('data-id'));
+    else if (action === 'delete-record') deleteRecord(target.getAttribute('data-id'));
   }
 
   async function init() {
@@ -609,6 +780,9 @@
     attachLogMedia: attachLogMedia,
     saveLogForm: saveLogForm,
     refreshRecords: refreshRecords,
+    openRecord: openRecord,
+    deleteRecord: deleteRecord,
+    filteredRecords: filteredRecords,
     render: render,
     init: init
   };
