@@ -54,7 +54,22 @@
     render();
   }
 
+  function stopActiveRecording() {
+    const draft = state.logDraft;
+    if (!draft) return;
+    if (draft.recordingTimer) {
+      global.clearInterval(draft.recordingTimer);
+      draft.recordingTimer = null;
+    }
+    if (draft.recording) {
+      draft.recording.cancel();
+      draft.recording = null;
+      draft.recordingSeconds = 0;
+    }
+  }
+
   function navigate(tab, subview, skipHash) {
+    if (state.tab === 'log' && (tab !== 'log' || subview)) stopActiveRecording();
     state.tab = tab;
     state.subview = subview || null;
     if (!skipHash) {
@@ -155,6 +170,7 @@
         '<div class="hero-copy"><p class="eyebrow">Welcome back</p>' +
         '<h2>' + escapeHtml(profile.name || 'Creator') + '</h2>' +
         '<p class="muted">Active skill: <strong>' + (skill ? (skill.icon + ' ' + escapeHtml(skill.name)) : 'None selected') + '</strong></p>' +
+        (recent[0] ? '<p class="muted small-text">Last practice: ' + escapeHtml(formatDateLabel(recent[0].date)) + '</p>' : '') +
         '</div>' +
         '<button type="button" class="link-btn" data-action="profile">Edit</button>' +
       '</div>' +
@@ -392,7 +408,7 @@
             '<input id="log-date" type="date" value="' + escapeHtml(fields['log-date'] || todayISO()) + '"></div>' +
         '</div>' +
         '<div><label class="field-label" for="log-duration">Duration (minutes)</label>' +
-          '<input id="log-duration" type="number" min="1" max="1440" value="' +
+          '<input id="log-duration" type="number" inputmode="numeric" min="1" max="1440" value="' +
           escapeHtml(fields['log-duration'] || '30') + '"></div>' +
         '<div><span class="field-label">Practice media</span><div class="type-row">' + typeButtons + '</div></div>' +
         '<div class="media-box">' + renderLogMediaPreview() + actions + '</div>' +
@@ -581,7 +597,8 @@
         '<h2>' + (state.records.length ? 'No matching sessions' : 'No practice yet') + '</h2>' +
         '<p class="muted">' + (state.records.length
           ? 'Try changing the skill or media filter.'
-          : 'Log your first photo, audio, or video practice session to start your timeline.') + '</p></div>';
+          : 'Log your first photo, audio, or video practice session to start your timeline.') + '</p>' +
+        '<button type="button" class="primary-btn small-btn" data-action="nav" data-tab="log">＋ Log Practice</button></div>';
     } else {
       const groups = new Map();
       matches.forEach(r => {
@@ -787,7 +804,8 @@
     if (!dates.length) {
       return '<section class="screen"><div class="empty-state"><div class="empty-icon" aria-hidden="true">◫</div>' +
         '<h2>No progress to compare yet</h2>' +
-        '<p class="muted">Log practice sessions on different dates, then come back to compare them.</p></div></section>';
+        '<p class="muted">Log practice sessions on different dates, then come back to compare them.</p>' +
+        '<button type="button" class="primary-btn small-btn" data-action="nav" data-tab="log">＋ Log Practice</button></div></section>';
     }
 
     const from = statsForDate(state.compare.fromDate);
@@ -911,6 +929,9 @@
     syncFromHash();
     global.addEventListener('hashchange', function () { syncFromHash(); render(); });
     document.addEventListener('click', handleClick);
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && state.subview) navigate(state.tab, null);
+    });
     try {
       const db = await DB.openDb();
       state.records = await DB.getAllRecords();
@@ -920,6 +941,7 @@
       console.error('SkillStreak storage initialization failed:', err);
     }
     render();
+    state.ready = true;
   }
 
   global.SkillStreakApp = {
@@ -948,6 +970,7 @@
     setRating: setRating,
     saveReviewForm: saveReviewForm,
     statsForDate: statsForDate,
+    stopActiveRecording: stopActiveRecording,
     render: render,
     init: init
   };

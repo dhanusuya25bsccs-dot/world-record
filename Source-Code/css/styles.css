@@ -569,3 +569,23 @@ button, input, textarea, select {
 .bar-label small { color: var(--color-on-surface-variant); font-weight: 400; }
 .bar-track { height: 10px; border-radius: 999px; background: var(--color-surface); overflow: hidden; }
 .bar-fill { height: 100%; border-radius: 999px; background: var(--color-primary); }
+
+/* Responsive polish and accessibility */
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+@media (max-width: 360px) {
+  .app-content { padding: 12px; }
+  .top-bar-title { font-size: 18px; }
+  .two-col { grid-template-columns: 1fr; }
+  .compare-grid { grid-template-columns: 1fr; }
+  .type-btn { min-width: 56px; padding: 8px 4px; font-size: 12px; }
+}
+@media (min-width: 600px) {
+  body { padding: 16px 0; }
+  .app-shell { min-height: calc(100vh - 32px); border-radius: var(--radius-lg); overflow: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

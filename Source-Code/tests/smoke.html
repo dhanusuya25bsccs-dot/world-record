@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SkillStreak — Functional Smoke Test</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236750a4'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='white'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar"><h1 class="top-bar-title">SkillStreak Tests</h1></header>
+    <main id="test-output" class="app-content"><p class="muted">Running functional tests…</p></main>
+  </div>
+  <!-- Hidden host elements used by app.js rendering during functional checks -->
+  <div hidden>
+    <header id="app-header"></header>
+    <main id="main-content"></main>
+    <nav id="bottom-nav"></nav>
+  </div>
+  <script src="../js/db.js"></script>
+  <script src="../js/media.js"></script>
+  <script src="../js/app.js"></script>
+  <script src="smoke.js"></script>
+</body>
+</html>
