@@ -3,19 +3,56 @@
   'use strict';
 
   const DB = global.SkillStreakDB;
+  const Auth = global.SkillStreakAuth;
+  const AUTH_BYPASS = global.__SKILLSTREAK_SKIP_AUTH__ === true;
+
+  const ICON_PATHS = {
+    spark: '<path d="M12 2l2.1 6.4L20.5 10.5l-6.4 2.1L12 19l-2.1-6.4L3.5 10.5l6.4-2.1L12 2z"/><path d="M19 17l.9 2.6L22.5 20.5l-2.6.9L19 24l-.9-2.6-2.6-.9 2.6-.9L19 17z"/>',
+    home: '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 001 1h4v-6h4v6h4a1 1 0 001-1V9.5"/>',
+    plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+    history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    chart: '<path d="M4 20V11M10 20V5M16 20v-7M22 20V8"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>',
+    moon: '<path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+    lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    logout: '<path d="M10 4H6a2 2 0 00-2 2v12a2 2 0 002 2h4"/><path d="M15 8l4 4-4 4M9 12h10"/>',
+    check: '<path d="M4 12l5 5L20 6"/>',
+    camera: '<rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l1.5-3h5L16 7"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3M9 21h6"/>',
+    video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-9 9"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+    chevron: '<path d="M9 6l6 6-6 6"/>'
+  };
+
+  function icon(name, size) {
+    const path = ICON_PATHS[name] || ICON_PATHS.spark;
+    return '<svg viewBox="0 0 24 24" width="' + (size || 20) + '" height="' + (size || 20) +
+      '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      path + '</svg>';
+  }
 
   const NAV_ITEMS = [
-    { id: 'home', label: 'Home', icon: '⌂' },
-    { id: 'log', label: 'Log', icon: '➕' },
-    { id: 'history', label: 'History', icon: '☰' },
-    { id: 'progress', label: 'Progress', icon: '◫' }
+    { id: 'home', label: 'Home', icon: 'home' },
+    { id: 'log', label: 'Log', icon: 'plus' },
+    { id: 'history', label: 'History', icon: 'history' },
+    { id: 'progress', label: 'Progress', icon: 'chart' },
+    { id: 'profile', label: 'Profile', icon: 'user' }
   ];
 
   const state = {
+    currentUser: Auth ? Auth.currentUser() : null,
+    authMode: 'login',
+    authStatus: '',
+    authBusy: false,
+    passwordVisible: false,
     tab: 'home',
     subview: null,
-    settings: DB.getSettings(),
-    profile: DB.getProfile(),
+    settings: DB.getSettings(Auth && Auth.currentUser() ? Auth.currentUser().id : null),
+    profile: DB.getProfile(Auth && Auth.currentUser() ? Auth.currentUser().id : null),
     records: [],
     storageError: null,
     historyFilter: { skillId: 'all', mediaType: 'all' },
@@ -34,9 +71,23 @@
     }
   };
 
+  function activeUserId() {
+    return state.currentUser ? state.currentUser.id : null;
+  }
+
   function activeSkill() {
     const skills = state.settings.skills || [];
     return skills.find(s => s.id === state.settings.activeSkillId) || skills[0] || null;
+  }
+
+  function toast(message, type) {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const el = document.createElement('div');
+    el.className = 'toast' + (type ? ' ' + type : '');
+    el.textContent = message;
+    container.appendChild(el);
+    global.setTimeout(function () { el.remove(); }, 3200);
   }
 
   function applyTheme() {
@@ -49,7 +100,7 @@
   function toggleTheme() {
     const current = document.documentElement.getAttribute('data-theme');
     state.settings.theme = current === 'dark' ? 'light' : 'dark';
-    DB.saveSettings(state.settings);
+    DB.saveSettings(state.settings, activeUserId());
     applyTheme();
     render();
   }
@@ -85,8 +136,8 @@
   function syncFromHash() {
     const hash = (global.location.hash || '').replace(/^#/, '');
     if (hash === 'profile') {
-      state.tab = 'home';
-      state.subview = 'profile';
+      state.tab = 'profile';
+      state.subview = null;
     } else if (hash.startsWith('record/')) {
       state.tab = 'history';
       state.subview = 'record';
@@ -114,29 +165,157 @@
       home: 'SkillStreak',
       log: 'Log Practice',
       history: 'History',
-      progress: 'Progress'
+      progress: 'Progress',
+      profile: 'Profile & Skills'
     };
     const title = state.subview === 'profile' ? 'Profile & Skills'
       : state.subview === 'record' ? 'Practice Detail'
       : (titles[state.tab] || 'SkillStreak');
-    const themeIcon = document.documentElement.getAttribute('data-theme') === 'dark' ? '☀' : '☾';
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
     const backButton = state.subview
-      ? '<button type="button" class="icon-btn" data-action="back" aria-label="Back">←</button>'
-      : '<span class="brand-mark" aria-hidden="true">✦</span>';
+      ? '<button type="button" class="icon-btn" data-action="back" aria-label="Back">' + icon('back') + '</button>'
+      : '<span class="brand-mark" aria-hidden="true">' + icon('spark', 20) + '</span>';
+    const user = state.currentUser;
+    const accountChip = user
+      ? '<button type="button" class="icon-btn" data-action="profile" aria-label="Your profile" title="' +
+        escapeHtml(user.name) + '">' + escapeHtml((user.name || 'U').charAt(0).toUpperCase()) + '</button>'
+      : '';
     return '<header class="top-bar">' + backButton +
       '<h1 class="top-bar-title">' + escapeHtml(title) + '</h1>' +
+      accountChip +
       '<button type="button" class="icon-btn" data-action="theme" aria-label="Toggle dark mode" title="Toggle theme">' +
-      themeIcon + '</button></header>';
+      icon(dark ? 'sun' : 'moon') + '</button></header>';
   }
 
   function renderBottomNav() {
-    return NAV_ITEMS.map(item =>
-      '<button type="button" class="nav-item' + (state.tab === item.id && !state.subview ? ' active' : '') + '"' +
-      ' data-action="nav" data-tab="' + item.id + '" aria-current="' +
-      (state.tab === item.id && !state.subview ? 'page' : 'false') + '">' +
-      '<span class="nav-icon" aria-hidden="true">' + item.icon + '</span>' +
-      '<span class="nav-label">' + item.label + '</span></button>'
-    ).join('');
+    return NAV_ITEMS.map(item => {
+      const active = (state.subview === 'profile' && item.id === 'profile') ||
+        (state.tab === item.id && (!state.subview || state.subview === 'profile'));
+      return '<button type="button" class="nav-item' + (active ? ' active' : '') + '"' +
+        ' data-action="nav" data-tab="' + item.id + '" aria-current="' +
+        (active ? 'page' : 'false') + '">' + icon(item.icon, 21) +
+        '<span>' + item.label + '</span></button>';
+    }).join('');
+  }
+
+  function renderAuthScreen() {
+    const signup = state.authMode === 'signup';
+    const legacy = DB.hasLegacyData();
+    return '<div class="auth-screen">' +
+      '<div class="auth-orb one" aria-hidden="true"></div><div class="auth-orb two" aria-hidden="true"></div>' +
+      '<div class="auth-card"><div class="auth-brand">' +
+        '<div class="auth-logo" aria-hidden="true">' + icon('spark', 26) + '</div>' +
+        '<div><h1>SkillStreak</h1><p>Your creative practice journal</p></div></div>' +
+      '<div class="auth-tabs" role="tablist">' +
+        '<button type="button" role="tab" class="auth-tab' + (signup ? '' : ' active') + '"' +
+          ' aria-selected="' + (!signup ? 'true' : 'false') + '" data-action="auth-mode" data-mode="login">Sign In</button>' +
+        '<button type="button" role="tab" class="auth-tab' + (signup ? ' active' : '') + '"' +
+          ' aria-selected="' + (signup ? 'true' : 'false') + '" data-action="auth-mode" data-mode="signup">Create Account</button>' +
+      '</div>' +
+      '<form id="auth-form" class="auth-form" novalidate>' +
+        (signup ? '<div><label class="field-label" for="auth-name">Full name</label>' +
+          '<input id="auth-name" class="auth-input" type="text" autocomplete="name" maxlength="50" required placeholder="Your name"></div>' : '') +
+        '<div><label class="field-label" for="auth-email">Email address</label>' +
+          '<input id="auth-email" class="auth-input" type="email" autocomplete="email" required placeholder="you@example.com">' +
+          '</div>' +
+        '<div><label class="field-label" for="auth-password">Password</label>' +
+          '<div class="input-wrap"><input id="auth-password" class="auth-input" type="' +
+            (state.passwordVisible ? 'text' : 'password') + '" autocomplete="' +
+            (signup ? 'new-password' : 'current-password') + '" required minlength="8" placeholder="' +
+            (signup ? 'At least 8 characters' : 'Your password') + '">' +
+          '<button type="button" class="input-toggle" data-action="toggle-password" aria-label="Show or hide password">' +
+            (state.passwordVisible ? 'Hide' : 'Show') + '</button></div></div>' +
+        '<p id="auth-status" class="form-status" role="status">' + escapeHtml(state.authStatus) + '</p>' +
+        '<button type="submit" class="primary-btn full-width"' + (state.authBusy ? ' disabled' : '') + '>' +
+          (signup ? 'Create my account' : 'Sign in') + '</button>' +
+      '</form>' +
+      (legacy ? '<div class="legacy-banner"><strong>Existing journal found on this device</strong>' +
+        '<span>Create your first account to keep your previous profile and practice records. Nothing is deleted.</span></div>' : '') +
+      '<p class="auth-footnote">Accounts and practice media stay private on this device. Password is stored as a salted one-way hash, never plain text.</p>' +
+      '</div></div>';
+  }
+
+  function setAuthStatus(text, isError) {
+    state.authStatus = text || '';
+    const el = document.getElementById('auth-status');
+    if (el) {
+      el.textContent = state.authStatus;
+      el.className = 'form-status' + (isError ? ' error-text' : ' success-text');
+    }
+  }
+
+  function setAuthMode(mode) {
+    state.authMode = mode;
+    state.authStatus = '';
+    render();
+  }
+
+  async function loadUserData() {
+    const uid = activeUserId();
+    state.settings = DB.getSettings(uid);
+    state.profile = DB.getProfile(uid) || (state.currentUser
+      ? { name: state.currentUser.name, bio: '', avatarDataUrl: '' } : null);
+    state.historyFilter = { skillId: 'all', mediaType: 'all' };
+    state.viewingRecordId = null;
+    state.editingReview = false;
+    applyTheme();
+    await refreshRecords();
+  }
+
+  async function submitAuthForm(event) {
+    event.preventDefault();
+    if (!Auth || state.authBusy) return;
+    const nameEl = document.getElementById('auth-name');
+    const emailEl = document.getElementById('auth-email');
+    const passwordEl = document.getElementById('auth-password');
+    const input = {
+      name: nameEl ? nameEl.value : '',
+      email: emailEl ? emailEl.value : '',
+      password: passwordEl ? passwordEl.value : ''
+    };
+    state.authBusy = true;
+    setAuthStatus('Working…', false);
+    try {
+      const result = state.authMode === 'signup'
+        ? await Auth.register(input)
+        : await Auth.login(input);
+      if (!result.ok) {
+        setAuthStatus(result.error, true);
+        return;
+      }
+      state.currentUser = result.user;
+      state.authStatus = '';
+      state.tab = 'home';
+      state.subview = null;
+      await loadUserData();
+      render();
+      toast(state.authMode === 'signup'
+        ? 'Welcome to SkillStreak, ' + result.user.name + '!'
+        : 'Signed in as ' + result.user.name, 'success');
+    } catch (err) {
+      setAuthStatus(err.message || 'Authentication failed.', true);
+    } finally {
+      state.authBusy = false;
+      const submitBtn = document.querySelector('#auth-form button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  }
+
+  async function logout() {
+    stopActiveRecording();
+    if (Auth) Auth.logout();
+    state.currentUser = null;
+    state.records = [];
+    state.tab = 'home';
+    state.subview = null;
+    state.authMode = 'login';
+    state.authStatus = '';
+    const app = document.getElementById('app');
+    const authRoot = document.getElementById('auth-root');
+    if (app) app.hidden = true;
+    if (authRoot) authRoot.hidden = false;
+    render();
+    toast('Signed out. Your journal is saved on this device.');
   }
 
   function computeStats() {
@@ -262,10 +441,10 @@
       avatarDataUrl: (state.profile && state.profile.avatarDataUrl) || '',
       updatedAt: new Date().toISOString()
     };
-    DB.saveProfile(profile);
+    DB.saveProfile(profile, activeUserId());
     state.profile = profile;
     state.settings.profileComplete = true;
-    DB.saveSettings(state.settings);
+    DB.saveSettings(state.settings, activeUserId());
     render();
     setProfileStatus('Profile saved on this device.');
   }
@@ -275,7 +454,7 @@
       const file = await global.SkillStreakMedia.pickFile('photo');
       const dataUrl = await global.SkillStreakMedia.fileToDataUrl(file);
       const profile = Object.assign({}, state.profile || { name: 'Creator', bio: '' }, { avatarDataUrl: dataUrl });
-      DB.saveProfile(profile);
+      DB.saveProfile(profile, activeUserId());
       state.profile = profile;
       render();
       setProfileStatus('Avatar updated.');
@@ -288,7 +467,7 @@
     const skills = state.settings.skills || [];
     if (!skills.some(s => s.id === id)) return;
     state.settings.activeSkillId = id;
-    DB.saveSettings(state.settings);
+    DB.saveSettings(state.settings, activeUserId());
     render();
   }
 
@@ -313,7 +492,7 @@
     skills.push(skill);
     state.settings.skills = skills;
     state.settings.activeSkillId = skill.id;
-    DB.saveSettings(state.settings);
+    DB.saveSettings(state.settings, activeUserId());
     render();
     setProfileStatus('Added “' + name + '” and set it as your active skill.');
   }
@@ -323,7 +502,7 @@
     if (skills.length === (state.settings.skills || []).length) return;
     state.settings.skills = skills;
     if (state.settings.activeSkillId === id) state.settings.activeSkillId = skills[0] ? skills[0].id : '';
-    DB.saveSettings(state.settings);
+    DB.saveSettings(state.settings, activeUserId());
     render();
   }
 
@@ -501,7 +680,7 @@
 
   async function refreshRecords() {
     const db = await DB.openDb();
-    state.records = await DB.getAllRecords();
+    state.records = await DB.getAllRecords(activeUserId());
     db.close();
   }
 
@@ -527,6 +706,7 @@
 
     const record = {
       id: DB.generateId(),
+      userId: activeUserId() || DB.LEGACY_USER,
       skillId: skill.id,
       skillName: skill.name,
       skillIcon: skill.icon || '✦',
@@ -708,7 +888,7 @@
   async function deleteRecord(id) {
     if (!global.confirm('Delete this practice record and its attached media?')) return;
     try {
-      await DB.deleteRecord(id);
+      await DB.deleteRecord(id, activeUserId());
       await refreshRecords();
       revokeDetailUrl();
       state.viewingRecordId = null;
@@ -844,6 +1024,20 @@
   }
 
   function render() {
+    const authRoot = document.getElementById('auth-root');
+    const app = document.getElementById('app');
+    const needsAuth = !AUTH_BYPASS && !state.currentUser;
+    if (authRoot && app) {
+      authRoot.hidden = !needsAuth;
+      app.hidden = needsAuth;
+      if (needsAuth) {
+        authRoot.innerHTML = renderAuthScreen();
+        const authForm = document.getElementById('auth-form');
+        if (authForm) authForm.addEventListener('submit', submitAuthForm);
+        return;
+      }
+    }
+
     const main = document.getElementById('main-content');
     const header = document.getElementById('app-header');
     const nav = document.getElementById('bottom-nav');
@@ -851,7 +1045,7 @@
     if (nav) nav.innerHTML = renderBottomNav();
     if (!main) return;
 
-    if (state.subview === 'profile') {
+    if (state.subview === 'profile' || state.tab === 'profile') {
       main.innerHTML = renderProfileView();
       const form = document.getElementById('profile-form');
       if (form) form.addEventListener('submit', saveProfileForm);
@@ -904,9 +1098,22 @@
     const target = event.target.closest('[data-action]');
     if (!target) return;
     const action = target.getAttribute('data-action');
-    if (action === 'nav') navigate(target.getAttribute('data-tab'));
+    if (action === 'auth-mode') setAuthMode(target.getAttribute('data-mode'));
+    else if (action === 'toggle-password') {
+      state.passwordVisible = !state.passwordVisible;
+      const pw = document.getElementById('auth-password');
+      const sel = pw ? pw.selectionStart : null;
+      render();
+      const newPw = document.getElementById('auth-password');
+      if (newPw) {
+        newPw.focus();
+        if (sel !== null) newPw.setSelectionRange(sel, sel);
+      }
+    }
+    else if (action === 'logout') logout();
+    else if (action === 'nav') navigate(target.getAttribute('data-tab'));
     else if (action === 'theme') toggleTheme();
-    else if (action === 'profile') navigate('home', 'profile');
+    else if (action === 'profile') navigate('profile');
     else if (action === 'back') navigate(state.tab, null);
     else if (action === 'pick-avatar') pickAvatar();
     else if (action === 'select-skill') selectSkill(target.getAttribute('data-skill-id'));
@@ -934,7 +1141,9 @@
     });
     try {
       const db = await DB.openDb();
-      state.records = await DB.getAllRecords();
+      if (state.currentUser || AUTH_BYPASS) {
+        state.records = await DB.getAllRecords(activeUserId());
+      }
       db.close();
     } catch (err) {
       state.storageError = err.message || 'Unable to open local database.';
@@ -971,6 +1180,12 @@
     saveReviewForm: saveReviewForm,
     statsForDate: statsForDate,
     stopActiveRecording: stopActiveRecording,
+    icon: icon,
+    toast: toast,
+    setAuthMode: setAuthMode,
+    submitAuthForm: submitAuthForm,
+    logout: logout,
+    loadUserData: loadUserData,
     render: render,
     init: init
   };

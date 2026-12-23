@@ -3,17 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#6750a4">
+  <meta name="theme-color" content="#6c4df6">
   <title>SkillStreak — Creative Skill Practice Journal</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236750a4'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='white'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236c4df6'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='white'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <div id="app" class="app-shell">
+  <div id="auth-root" hidden></div>
+  <div id="app" class="app-shell" hidden>
     <header id="app-header" class="top-bar"></header>
     <main id="main-content" class="app-content" aria-live="polite"></main>
     <nav id="bottom-nav" class="bottom-nav" aria-label="Primary navigation"></nav>
   </div>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
   <script src="js/db.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/media.js"></script>
