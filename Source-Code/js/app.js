@@ -322,45 +322,110 @@
     const records = state.records || [];
     const totalMinutes = records.reduce((sum, r) => sum + (Number(r.durationMinutes) || 0), 0);
     const dates = new Set(records.map(r => r.date).filter(Boolean));
-    return { sessions: records.length, minutes: totalMinutes, days: dates.size };
+    const sorted = Array.from(dates).sort().reverse();
+    let streak = 0;
+    const cursor = new Date();
+    cursor.setHours(12, 0, 0, 0);
+    if (sorted.length && sorted[0] !== todayISO()) {
+      const yesterday = new Date(cursor);
+      yesterday.setDate(yesterday.getDate() - 1);
+      const yISO = yesterday.getFullYear() + '-' + String(yesterday.getMonth() + 1).padStart(2, '0') +
+        '-' + String(yesterday.getDate()).padStart(2, '0');
+      if (sorted[0] !== yISO) cursor.setDate(cursor.getDate() - 1);
+    }
+    for (let i = 0; i < 365; i++) {
+      const iso = cursor.getFullYear() + '-' + String(cursor.getMonth() + 1).padStart(2, '0') +
+        '-' + String(cursor.getDate()).padStart(2, '0');
+      if (!dates.has(iso)) break;
+      streak++;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    return { sessions: records.length, minutes: totalMinutes, days: dates.size, streak: streak };
+  }
+
+  function mediaBadgeText(type) {
+    const labels = { photo: 'Photo', audio: 'Audio', video: 'Video', none: 'No media' };
+    return labels[type] || 'No media';
   }
 
   function renderHome() {
     const profile = state.profile || { name: 'Creator' };
     const skill = activeSkill();
     const stats = computeStats();
-    const recent = (state.records || []).slice(0, 3);
-
-    const recentHtml = recent.length
-      ? recent.map(r =>
-          '<li class="list-row"><span class="row-icon">' + (r.skillIcon || '✦') + '</span>' +
-          '<span class="row-main"><strong>' + escapeHtml(r.skillName || 'Practice') + '</strong>' +
-          '<small>' + escapeHtml(r.date) + ' · ' + (r.durationMinutes || 0) + ' min</small></span></li>'
-        ).join('')
-      : '<li class="empty-inline">No practice sessions yet. Tap “Log Practice” to record your first one.</li>';
+    const records = state.records || [];
+    const recent = records.slice(0, 4);
+    const hour = new Date().getHours();
+    const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
     const avatarHtml = profile.avatarDataUrl
       ? '<img src="' + escapeHtml(profile.avatarDataUrl) + '" alt="Profile avatar">'
       : escapeHtml((profile.name || 'C').charAt(0).toUpperCase());
 
+    const skillCounts = {};
+    records.forEach(r => { skillCounts[r.skillId] = (skillCounts[r.skillId] || 0) + 1; });
+    const skills = (state.settings.skills || []).slice(0, 8);
+    const skillCardsHtml = skills.map(s => {
+      const selected = state.settings.activeSkillId === s.id;
+      const count = skillCounts[s.id] || 0;
+      return '<button type="button" class="skill-card' + (selected ? ' selected' : '') + '"' +
+        ' data-action="select-skill" data-skill-id="' + escapeHtml(s.id) + '"' +
+        ' style="--skill-accent:' + escapeHtml(s.color || '#7c5cff') + '" aria-pressed="' + (selected ? 'true' : 'false') + '">' +
+        '<span class="skill-card-icon" aria-hidden="true">' + (s.icon || '✦') + '</span>' +
+        '<span class="skill-card-name">' + escapeHtml(s.name) + '</span>' +
+        '<span class="skill-card-meta">' + count + (count === 1 ? ' session' : ' sessions') + '</span>' +
+        (selected ? '<span class="skill-card-dot" aria-hidden="true"></span>' : '') +
+        '</button>';
+    }).join('');
+
+    const recentHtml = recent.length
+      ? '<ul class="card-list stagger">' + recent.map(r => {
+          const rating = Number(r.selfReview && r.selfReview.rating) || 0;
+          return '<li><button type="button" class="timeline-card recent-card" data-action="open-record"' +
+            ' data-id="' + escapeHtml(r.id) + '"><span class="row-icon">' + (r.skillIcon || '✦') + '</span>' +
+            '<span class="row-main"><strong>' + escapeHtml(r.skillName || 'Practice') + '</strong>' +
+            '<small>' + escapeHtml(formatDateLabel(r.date)) + ' · ' + (r.durationMinutes || 0) + ' min</small>' +
+            '<span class="tag-row"><span class="tag">' + mediaBadgeText(r.mediaType) + '</span>' +
+            (rating ? '<span class="tag">★ ' + rating + '/5</span>' : '') + '</span></span>' +
+            '<span class="chevron" aria-hidden="true">' + icon('chevron', 18) + '</span></button></li>';
+        }).join('') + '</ul>'
+      : '<div class="empty-inline">' +
+          '<p class="muted small-text">Your journal is ready. Log your first practice session to see it here.</p>' +
+          '<button type="button" class="secondary-btn small-btn" data-action="nav" data-tab="log">' + icon('plus', 15) + ' Log Practice</button>' +
+        '</div>';
+
     return '<section class="screen">' +
-      '<div class="hero-card">' +
-        '<div class="avatar-badge" aria-hidden="true">' + avatarHtml + '</div>' +
-        '<div class="hero-copy"><p class="eyebrow">Welcome back</p>' +
-        '<h2>' + escapeHtml(profile.name || 'Creator') + '</h2>' +
-        '<p class="muted">Active skill: <strong>' + (skill ? (skill.icon + ' ' + escapeHtml(skill.name)) : 'None selected') + '</strong></p>' +
-        (recent[0] ? '<p class="muted small-text">Last practice: ' + escapeHtml(formatDateLabel(recent[0].date)) + '</p>' : '') +
+      '<div class="dashboard-hero animate-in">' +
+        '<div class="hero-top">' +
+          '<div class="avatar-badge hero-avatar" aria-hidden="true">' + avatarHtml + '</div>' +
+          '<div class="hero-copy"><p class="eyebrow">' + greeting + '</p>' +
+            '<h2>' + escapeHtml(profile.name || 'Creator') + '</h2>' +
+            '<p class="hero-sub">' + (skill ? (skill.icon + ' ' + escapeHtml(skill.name)) : 'Choose a creative skill') + '</p>' +
+          '</div>' +
+          '<button type="button" class="hero-edit" data-action="nav" data-tab="profile" aria-label="Edit profile">' + icon('user', 18) + '</button>' +
         '</div>' +
-        '<button type="button" class="link-btn" data-action="profile">Edit</button>' +
+        '<div class="hero-bottom">' +
+          '<span class="hero-pill">' + icon('spark', 14) + ' ' + stats.days + (stats.days === 1 ? ' practice day' : ' practice days') + '</span>' +
+          '<span class="hero-pill">' + (recent[0] ? 'Last: ' + escapeHtml(formatDateLabel(recent[0].date)) : 'Start your streak today') + '</span>' +
+        '</div>' +
       '</div>' +
-      '<div class="stat-grid">' +
+      '<div class="stat-grid four-col stagger">' +
         '<div class="stat-card"><strong>' + stats.sessions + '</strong><span>Sessions</span></div>' +
         '<div class="stat-card"><strong>' + stats.minutes + '</strong><span>Minutes</span></div>' +
         '<div class="stat-card"><strong>' + stats.days + '</strong><span>Days</span></div>' +
+        '<div class="stat-card"><strong>' + stats.streak + '</strong><span>Streak</span></div>' +
       '</div>' +
-      '<button type="button" class="primary-btn full-width" data-action="nav" data-tab="log">＋ Log Practice</button>' +
-      '<h3 class="section-title">Recent practice</h3>' +
-      '<ul class="card-list">' + recentHtml + '</ul>' +
+      '<button type="button" class="primary-btn full-width dash-cta" data-action="nav" data-tab="log">' +
+        icon('plus', 18) + ' Log Practice</button>' +
+      '<div class="dash-section"><div class="section-head">' +
+        '<h3 class="section-title">Your creative skills</h3>' +
+        '<button type="button" class="link-btn" data-action="nav" data-tab="profile">Manage</button></div>' +
+        '<div class="skill-cards stagger">' + skillCardsHtml + '</div></div>' +
+      '<div class="dash-section"><div class="section-head">' +
+        '<h3 class="section-title">Recent practice</h3>' +
+        '<button type="button" class="link-btn" data-action="nav" data-tab="history">View all</button></div>' +
+        recentHtml + '</div>' +
+      '<button type="button" class="secondary-btn full-width" data-action="nav" data-tab="progress">' +
+        icon('chart', 16) + ' Compare your progress</button>' +
       (state.storageError ? '<p class="error-banner" role="alert">Storage warning: ' + escapeHtml(state.storageError) + '</p>' : '') +
       '</section>';
   }
@@ -465,10 +530,12 @@
 
   function selectSkill(id) {
     const skills = state.settings.skills || [];
-    if (!skills.some(s => s.id === id)) return;
+    const skill = skills.find(s => s.id === id);
+    if (!skill) return;
     state.settings.activeSkillId = id;
     DB.saveSettings(state.settings, activeUserId());
     render();
+    toast(skill.name + ' is now your active skill.');
   }
 
   function addCustomSkill() {
