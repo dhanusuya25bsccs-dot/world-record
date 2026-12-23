@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [9c6998c] - 2026-12-23 21:46:25 IST
+
+- **Progression**: `0c11073` --> `537ecf9` --> `9c6998c`
+- **Old Commit Hash**: `0c11073` (changelog commit: `537ecf9`)
+- **New Commit Hash**: `9c6998c`
+- **Timestamp (IST)**: `2026-12-23 21:46:25 IST`
+- **Commit Message**: `feat(progress): add self-review notes and progress comparison`
+
+### Progression Summary
+Added editable self-review notes and a 1-to-5 star rating on the practice detail screen, saved to IndexedDB.
+Implemented the Progress tab with two-date side-by-side comparison of sessions, minutes, media, reviews, and ratings plus a minutes bar chart.
+Deferred blob URL revocation to eliminate media ERR_FILE_NOT_FOUND console errors during re-renders.
+Captured real Chrome screenshot assets/screenshots/05-progress-compare.png; verified review persistence and date comparison with zero console errors.
+
+### Keylogger Report
+Keylogger status remains BUILT no, RUNNING no, LOGGING no with no .log files in logs/.
+Self-review and progress comparison were implemented in Source-Code/ and verified in Chrome via DevTools Protocol.
+No keylogger session was active for this milestone, so no keystroke log comparison is available.
+Keylogger Report states the actual status without inventing log content.
+
+---
+
 ## [0c11073] - 2026-12-23 21:40:49 IST
 
 - **Progression**: `b89561b` --> `cc28d7d` --> `0c11073`
