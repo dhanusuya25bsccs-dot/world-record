@@ -17,7 +17,15 @@
     settings: DB.getSettings(),
     profile: DB.getProfile(),
     records: [],
-    storageError: null
+    storageError: null,
+    logDraft: {
+      mediaType: 'photo',
+      mediaBlob: null,
+      mediaName: '',
+      fields: {},
+      recording: null,
+      recordingSeconds: 0
+    }
   };
 
   function activeSkill() {
@@ -289,6 +297,233 @@
     render();
   }
 
+  function captureLogFields() {
+    const ids = ['log-skill', 'log-date', 'log-duration', 'log-caption', 'log-note'];
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) state.logDraft.fields[id] = el.value;
+    });
+  }
+
+  function revokePreviewUrl() {
+    if (state.logDraft.previewUrl) {
+      global.URL.revokeObjectURL(state.logDraft.previewUrl);
+      state.logDraft.previewUrl = null;
+    }
+  }
+
+  function renderLogMediaPreview() {
+    const draft = state.logDraft;
+    if (!draft.mediaBlob) {
+      const hint = draft.mediaType === 'none'
+        ? 'No media will be attached to this session.'
+        : 'No ' + draft.mediaType + ' attached yet. Choose a file or record one below.';
+      return '<p class="muted small-text">' + hint + '</p>';
+    }
+    revokePreviewUrl();
+    const url = global.URL.createObjectURL(draft.mediaBlob);
+    draft.previewUrl = url;
+    let preview = '';
+    if (draft.mediaType === 'photo') {
+      preview = '<img class="media-preview" src="' + url + '" alt="Attached photo">';
+    } else if (draft.mediaType === 'audio') {
+      preview = '<audio class="media-player" controls src="' + url + '"></audio>';
+    } else if (draft.mediaType === 'video') {
+      preview = '<video class="media-preview-video" controls src="' + url + '"></video>';
+    }
+    return '<div class="media-selected">' + preview +
+      '<div class="media-meta"><strong>' + escapeHtml(draft.mediaName || 'Attached media') + '</strong>' +
+      '<small>' + global.SkillStreakMedia.formatSize(draft.mediaBlob.size) + '</small>' +
+      '<button type="button" class="link-btn danger-text" data-action="clear-media">Remove</button></div></div>';
+  }
+
+  function renderLogView() {
+    const draft = state.logDraft;
+    const fields = draft.fields || {};
+    const skills = state.settings.skills || [];
+    const skillOptions = skills.map(s =>
+      '<option value="' + escapeHtml(s.id) + '"' +
+      ((fields['log-skill'] || state.settings.activeSkillId) === s.id ? ' selected' : '') + '>' +
+      escapeHtml(s.icon + ' ' + s.name) + '</option>'
+    ).join('');
+
+    const typeButtons = ['photo', 'audio', 'video', 'none'].map(type =>
+      '<button type="button" class="type-btn' + (draft.mediaType === type ? ' selected' : '') + '"' +
+      ' data-action="media-type" data-media-type="' + type + '" aria-pressed="' +
+      (draft.mediaType === type ? 'true' : 'false') + '">' +
+      ({ photo: '📷 Photo', audio: '🎤 Audio', video: '🎬 Video', none: '✖ None' })[type] + '</button>'
+    ).join('');
+
+    let actions = '';
+    if (draft.mediaType !== 'none') {
+      const captureLabel = draft.mediaType === 'photo' ? 'Take photo' : null;
+      actions = '<div class="media-actions">' +
+        (captureLabel ? '<button type="button" class="secondary-btn small-btn" data-action="capture-media">' + captureLabel + '</button>' : '') +
+        '<button type="button" class="secondary-btn small-btn" data-action="pick-media">Choose file</button>' +
+        ((draft.mediaType === 'audio' || draft.mediaType === 'video')
+          ? '<button type="button" class="secondary-btn small-btn" data-action="toggle-record"' +
+            ' id="record-btn">' + (draft.recording ? '■ Stop (' + draft.recordingSeconds + 's)' : '● Record ' + draft.mediaType) + '</button>'
+          : '') +
+        '</div>';
+    }
+
+    return '<section class="screen">' +
+      '<form id="log-form" class="form-card" novalidate>' +
+        '<div class="two-col">' +
+          '<div><label class="field-label" for="log-skill">Skill</label>' +
+            '<select id="log-skill" name="skill">' + skillOptions + '</select></div>' +
+          '<div><label class="field-label" for="log-date">Date</label>' +
+            '<input id="log-date" type="date" value="' + escapeHtml(fields['log-date'] || todayISO()) + '"></div>' +
+        '</div>' +
+        '<div><label class="field-label" for="log-duration">Duration (minutes)</label>' +
+          '<input id="log-duration" type="number" min="1" max="1440" value="' +
+          escapeHtml(fields['log-duration'] || '30') + '"></div>' +
+        '<div><span class="field-label">Practice media</span><div class="type-row">' + typeButtons + '</div></div>' +
+        '<div class="media-box">' + renderLogMediaPreview() + actions + '</div>' +
+        '<div><label class="field-label" for="log-caption">Caption (optional)</label>' +
+          '<input id="log-caption" type="text" maxlength="120" placeholder="What did you work on?"' +
+          ' value="' + escapeHtml(fields['log-caption'] || '') + '"></div>' +
+        '<div><label class="field-label" for="log-note">Self-review note (optional)</label>' +
+          '<textarea id="log-note" rows="3" maxlength="1000" placeholder="What went well? What would you change next time?">' +
+          escapeHtml(fields['log-note'] || '') + '</textarea></div>' +
+        '<p id="log-status" class="form-status" role="status"></p>' +
+        '<button type="submit" class="primary-btn full-width">Save practice record</button>' +
+      '</form></section>';
+  }
+
+  function setLogStatus(text, isError) {
+    const el = document.getElementById('log-status');
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = 'form-status' + (isError ? ' error-text' : ' success-text');
+  }
+
+  function setLogMediaType(type) {
+    captureLogFields();
+    if (state.logDraft.recording) {
+      state.logDraft.recording.cancel();
+      state.logDraft.recording = null;
+      state.logDraft.recordingSeconds = 0;
+    }
+    revokePreviewUrl();
+    state.logDraft.mediaType = type;
+    state.logDraft.mediaBlob = null;
+    state.logDraft.mediaName = '';
+    render();
+  }
+
+  function attachLogMedia(blob, name) {
+    revokePreviewUrl();
+    state.logDraft.mediaBlob = blob;
+    state.logDraft.mediaName = name || 'attached-' + Date.now();
+    render();
+  }
+
+  async function pickLogMedia(capture) {
+    captureLogFields();
+    try {
+      const file = await global.SkillStreakMedia.pickFile(state.logDraft.mediaType, capture);
+      attachLogMedia(file, file.name);
+    } catch (err) {
+      if (err.message !== 'No file selected.') setLogStatus('Media error: ' + err.message, true);
+    }
+  }
+
+  function clearLogMedia() {
+    revokePreviewUrl();
+    state.logDraft.mediaBlob = null;
+    state.logDraft.mediaName = '';
+    render();
+  }
+
+  async function toggleRecording() {
+    const draft = state.logDraft;
+    if (draft.recording) {
+      const controller = draft.recording;
+      draft.recording = null;
+      try {
+        const result = await controller.stop();
+        captureLogFields();
+        attachLogMedia(result.blob, result.name);
+      } catch (err) {
+        setLogStatus('Recording error: ' + err.message, true);
+        render();
+      }
+      return;
+    }
+    captureLogFields();
+    try {
+      draft.recordingSeconds = 0;
+      draft.recording = await global.SkillStreakMedia.startRecording(draft.mediaType);
+      render();
+      draft.recordingTimer = global.setInterval(function () {
+        draft.recordingSeconds += 1;
+        const btn = document.getElementById('record-btn');
+        if (btn) btn.textContent = '■ Stop (' + draft.recordingSeconds + 's)';
+      }, 1000);
+    } catch (err) {
+      setLogStatus(err.message, true);
+      render();
+    }
+  }
+
+  async function refreshRecords() {
+    const db = await DB.openDb();
+    state.records = await DB.getAllRecords();
+    db.close();
+  }
+
+  async function saveLogForm(event) {
+    event.preventDefault();
+    captureLogFields();
+    const f = state.logDraft.fields;
+    const skill = (state.settings.skills || []).find(s => s.id === f['log-skill']) || activeSkill();
+    const date = f['log-date'] || todayISO();
+    const duration = Number(f['log-duration']);
+    const draft = state.logDraft;
+
+    if (!skill) { setLogStatus('Select a creative skill first.', true); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { setLogStatus('Choose a valid practice date.', true); return; }
+    if (!Number.isFinite(duration) || duration < 1 || duration > 1440) {
+      setLogStatus('Duration must be between 1 and 1440 minutes.', true);
+      return;
+    }
+    if (draft.mediaType !== 'none' && !draft.mediaBlob) {
+      setLogStatus('Attach a ' + draft.mediaType + ' or switch media type to None.', true);
+      return;
+    }
+
+    const record = {
+      id: DB.generateId(),
+      skillId: skill.id,
+      skillName: skill.name,
+      skillIcon: skill.icon || '✦',
+      date: date,
+      durationMinutes: duration,
+      mediaType: draft.mediaType,
+      mediaName: draft.mediaType === 'none' ? '' : (draft.mediaName || 'media'),
+      mediaBlob: draft.mediaType === 'none' ? null : draft.mediaBlob,
+      caption: (f['log-caption'] || '').trim(),
+      selfReview: { note: (f['log-note'] || '').trim(), rating: 0, updatedAt: new Date().toISOString() },
+      createdAt: new Date().toISOString()
+    };
+
+    try {
+      await DB.putRecord(record);
+      await refreshRecords();
+      revokePreviewUrl();
+      if (draft.recordingTimer) global.clearInterval(draft.recordingTimer);
+      state.logDraft = {
+        mediaType: 'photo', mediaBlob: null, mediaName: '', fields: {},
+        recording: null, recordingSeconds: 0, previewUrl: null
+      };
+      render();
+      setLogStatus('Practice record saved offline.');
+    } catch (err) {
+      setLogStatus('Could not save record: ' + err.message, true);
+    }
+  }
+
   function render() {
     const main = document.getElementById('main-content');
     const header = document.getElementById('app-header');
@@ -305,7 +540,15 @@
     }
     switch (state.tab) {
       case 'home': main.innerHTML = renderHome(); break;
-      case 'log': main.innerHTML = renderPlaceholder('Log Practice', 'Photo, audio, and video practice logging arrives in the next milestone.'); break;
+      case 'log':
+        main.innerHTML = renderLogView();
+        const logForm = document.getElementById('log-form');
+        if (logForm) {
+          logForm.addEventListener('submit', saveLogForm);
+          logForm.addEventListener('input', captureLogFields);
+          logForm.addEventListener('change', captureLogFields);
+        }
+        break;
       case 'history': main.innerHTML = renderPlaceholder('History', 'Your practice timeline arrives in the next milestone.'); break;
       case 'progress': main.innerHTML = renderPlaceholder('Progress', 'Progress comparison across dates arrives in the next milestone.'); break;
       default: main.innerHTML = renderHome();
@@ -324,6 +567,11 @@
     else if (action === 'select-skill') selectSkill(target.getAttribute('data-skill-id'));
     else if (action === 'add-skill') addCustomSkill();
     else if (action === 'remove-skill') removeCustomSkill(target.getAttribute('data-skill-id'));
+    else if (action === 'media-type') setLogMediaType(target.getAttribute('data-media-type'));
+    else if (action === 'pick-media') pickLogMedia(null);
+    else if (action === 'capture-media') pickLogMedia('environment');
+    else if (action === 'clear-media') clearLogMedia();
+    else if (action === 'toggle-record') toggleRecording();
   }
 
   async function init() {
@@ -357,6 +605,10 @@
     selectSkill: selectSkill,
     addCustomSkill: addCustomSkill,
     removeCustomSkill: removeCustomSkill,
+    setLogMediaType: setLogMediaType,
+    attachLogMedia: attachLogMedia,
+    saveLogForm: saveLogForm,
+    refreshRecords: refreshRecords,
     render: render,
     init: init
   };
