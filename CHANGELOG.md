@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [b89561b] - 2026-12-23 21:37:34 IST
+
+- **Progression**: `2a256c5` --> `047257f` --> `b89561b`
+- **Old Commit Hash**: `2a256c5` (changelog commit: `047257f`)
+- **New Commit Hash**: `b89561b`
+- **Timestamp (IST)**: `2026-12-23 21:37:34 IST`
+- **Commit Message**: `feat(records): add practice logging with photo audio and video`
+
+### Progression Summary
+Implemented the Log Practice screen with skill, date, duration, caption, and self-review note fields.
+Added photo camera/file capture plus audio and video file upload or live MediaRecorder capture with preview and removal.
+Persisted practice records and media blobs in IndexedDB and refreshed Home stats from real saved data.
+Captured real Chrome screenshot assets/screenshots/03-log-practice.png; verified photo, audio, and video saves plus blob persistence with zero console errors.
+
+### Keylogger Report
+Keylogger check reported BUILT no, RUNNING no, LOGGING no and no .log files exist in logs/.
+The practice logging feature was implemented directly in Source-Code/ and exercised via Chrome DevTools Protocol.
+No keylogger session ran during this milestone, so no keystroke log comparison is possible.
+Keylogger Report records the actual status without fabricating a session log.
+
+---
+
 ## [2a256c5] - 2026-12-23 21:34:26 IST
 
 - **Progression**: `36db45e` --> `15d1428` --> `2a256c5`
