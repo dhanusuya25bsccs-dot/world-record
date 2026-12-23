@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [c1fdf44] - 2026-12-23 22:14:23 IST
+
+- **Progression**: `187fcf3` --> `1824cfd` --> `c1fdf44`
+- **Old Commit Hash**: `187fcf3` (changelog commit: `1824cfd`)
+- **New Commit Hash**: `c1fdf44`
+- **Timestamp (IST)**: `2026-12-23 22:14:23 IST`
+- **Commit Message**: `feat(dashboard): redesign home with skill cards and stats`
+
+### Progression Summary
+Redesigned Home with a gradient greeting hero, avatar, last-practice info, and four stat cards including a real consecutive-day streak.
+Added an eight-card creative skills grid with per-skill accent colours, live session counts, selection state, and confirmation toasts.
+Upgraded recent practice into clickable cards with media and rating tags plus shortcuts to History, Progress, and Profile.
+Captured real Chrome screenshot assets/screenshots/08-dashboard-premium.png; verified stats, skill selection, and recent cards with zero console errors.
+
+### Keylogger Report
+Keylogger status remains BUILT no, RUNNING no, LOGGING no with no .log files in logs/.
+Dashboard redesign was implemented in Source-Code/ and verified in Chrome via DevTools Protocol.
+No keylogger session was active for this checkpoint, so no keystroke log comparison is available.
+Keylogger Report reflects actual status without inventing session logs.
+
+---
+
 ## [187fcf3] - 2026-12-23 22:12:19 IST
 
 - **Progression**: `11dbbc0` --> `d853102` --> `187fcf3`
