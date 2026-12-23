@@ -1,0 +1,45 @@
+/* SkillStreak — base tokens and layout skeleton (expanded milestone by milestone) */
+:root {
+  --color-primary: #6750a4;
+  --color-surface: #fffbfe;
+  --color-on-surface: #1c1b1f;
+  --color-muted: #49454f;
+  --color-border: #cac4d0;
+  --font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-primary: #d0bcff;
+    --color-surface: #141218;
+    --color-on-surface: #e6e0e9;
+    --color-muted: #cac4d0;
+    --color-border: #49454f;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--font-family);
+  background: var(--color-border);
+  color: var(--color-on-surface);
+}
+
+.app-shell {
+  max-width: 480px;
+  min-height: 100vh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+}
+
+.app-content { flex: 1; padding: 16px; }
+
+.bottom-nav {
+  display: flex;
+  border-top: 1px solid var(--color-border);
+  padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
+}
