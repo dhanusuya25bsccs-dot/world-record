@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [ca47d92] - 2026-12-23 21:51:24 IST
+
+- **Progression**: `0eec6eb` --> `03bb9ca` --> `ca47d92`
+- **Old Commit Hash**: `0eec6eb` (changelog commit: `03bb9ca`)
+- **New Commit Hash**: `ca47d92`
+- **Timestamp (IST)**: `2026-12-23 21:51:24 IST`
+- **Commit Message**: `chore(release): add screenshots docs and final verification`
+
+### Progression Summary
+Documented SkillStreak features, local run steps, functional test runner, project layout, and offline storage in README.md.
+Updated Source-Code/README.md and apk/README.md for the plain HTML/CSS/JS stack and static web release archive.
+Ignored generated apk/*.zip archives and generated apk/skillstreak-1.0.0-web.zip (21,051 bytes, not committed).
+Final verification: 18/18 smoke checks passed, node --check passed on four JS files, zero console errors, keylogger reports no build or logs.
+
+### Keylogger Report
+Final setup/keylogger/Windows/check.ps1 reported BUILT no, RUNNING no, LOGGING no with no .log files in logs/.
+Documentation, .gitignore, and release archive instructions were written directly in the workspace and verified via Git and Chrome DevTools Protocol.
+No keylogger session was active during this final checkpoint, so no keystroke log comparison exists.
+Keylogger Report states the actual status without inventing a session log.
+
+---
+
 ## [0eec6eb] - 2026-12-23 21:49:39 IST
 
 - **Progression**: `9c6998c` --> `c4889d6` --> `0eec6eb`
