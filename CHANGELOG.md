@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [eac134b] - 2026-12-23 22:19:41 IST
+
+- **Progression**: `f0c05d7` --> `26588e8` --> `eac134b`
+- **Old Commit Hash**: `f0c05d7` (changelog commit: `26588e8`)
+- **New Commit Hash**: `eac134b`
+- **Timestamp (IST)**: `2026-12-23 22:19:41 IST`
+- **Commit Message**: `feat(timeline): upgrade timeline rail and detail experience`
+
+### Progression Summary
+Added a gradient timeline summary, caption/skill/note search, clear-filters action, and a vertical date-grouped rail with media and rating tags.
+Redesigned the record detail screen with a hero card, caption callout, media preview, and toast-confirmed self-review editing and deletion.
+Kept all self-review, star rating, media playback, and delete behavior working with per-user record ownership.
+Captured real Chrome screenshot assets/screenshots/10-timeline-premium.png; verified search, filters, review editing, and delete with 18/18 smoke checks and zero console errors.
+
+### Keylogger Report
+Keylogger status remains BUILT no, RUNNING no, LOGGING no with no .log files in logs/.
+Timeline and detail upgrades were implemented in Source-Code/ and verified in Chrome via DevTools Protocol.
+No keylogger session was active for this checkpoint, so no keystroke log comparison exists.
+Keylogger Report reflects actual status without inventing session logs.
+
+---
+
 ## [f0c05d7] - 2026-12-23 22:16:44 IST
 
 - **Progression**: `c1fdf44` --> `06b4c44` --> `f0c05d7`
