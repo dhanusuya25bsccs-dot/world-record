@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [36db45e] - 2026-12-23 21:31:04 IST
+
+- **Progression**: `71168ff` --> `d86d0ed` --> `36db45e`
+- **Old Commit Hash**: `71168ff` (changelog commit: `d86d0ed`)
+- **New Commit Hash**: `36db45e`
+- **Timestamp (IST)**: `2026-12-23 21:31:04 IST`
+- **Commit Message**: `feat(ui): add mobile app shell navigation and theme`
+
+### Progression Summary
+Built the mobile app shell with a sticky top bar, four-tab bottom navigation, and dashboard home screen showing live session stats.
+Added Material-inspired light and dark theme tokens plus a working persisted theme toggle.
+Expanded db.js with eight preset creative skills, profile settings, and IndexedDB practice record CRUD.
+Captured real Chrome screenshot assets/screenshots/01-app-shell.png and verified rendering, navigation, and theme with zero console errors.
+
+### Keylogger Report
+setup/keylogger/Windows/check.ps1 reported BUILT no, RUNNING no, LOGGING no; no .log files exist in logs/.
+This milestone was implemented directly in Source-Code/ and verified in Chrome via DevTools Protocol.
+No keylogger session was active, so no keystroke log comparison is available for this commit.
+No keylogger activity is fabricated in this report.
+
+---
+
 ## [71168ff] - 2026-12-23 21:26:34 IST
 
 - **Progression**: `1378e1d` --> `3a8d84c` --> `71168ff`
