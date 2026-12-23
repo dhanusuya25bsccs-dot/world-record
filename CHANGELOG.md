@@ -4,6 +4,28 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [0c11073] - 2026-12-23 21:40:49 IST
+
+- **Progression**: `b89561b` --> `cc28d7d` --> `0c11073`
+- **Old Commit Hash**: `b89561b` (changelog commit: `cc28d7d`)
+- **New Commit Hash**: `0c11073`
+- **Timestamp (IST)**: `2026-12-23 21:40:49 IST`
+- **Commit Message**: `feat(timeline): add practice history timeline and record details`
+
+### Progression Summary
+Added a date-grouped History timeline with skill and media filters, match counts, tags, and empty states.
+Implemented record detail screens with caption, IndexedDB media playback/preview, self-review display, and confirmed deletion.
+Added hash deep links for individual records and revoked object URLs to avoid leaks.
+Captured real Chrome screenshot assets/screenshots/04-history-timeline.png; verified grouping, filters, detail playback, and delete with zero console errors.
+
+### Keylogger Report
+Keylogger status remains BUILT no, RUNNING no, LOGGING no with no .log files in logs/.
+History and detail views were implemented in Source-Code/ and tested in Chrome via DevTools Protocol.
+No keylogger session was active for this milestone, so no keystroke log comparison exists.
+Keylogger Report reports the real status without inventing log contents.
+
+---
+
 ## [b89561b] - 2026-12-23 21:37:34 IST
 
 - **Progression**: `2a256c5` --> `047257f` --> `b89561b`
