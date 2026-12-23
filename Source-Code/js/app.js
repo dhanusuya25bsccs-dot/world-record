@@ -40,11 +40,26 @@
     render();
   }
 
-  function navigate(tab, subview) {
+  function navigate(tab, subview, skipHash) {
     state.tab = tab;
     state.subview = subview || null;
+    if (!skipHash) {
+      const target = state.subview ? '#' + state.subview : '#' + state.tab;
+      if (global.location.hash !== target) global.location.hash = target;
+    }
     render();
     window.scrollTo(0, 0);
+  }
+
+  function syncFromHash() {
+    const hash = (global.location.hash || '').replace(/^#/, '');
+    if (hash === 'profile') {
+      state.tab = 'home';
+      state.subview = 'profile';
+    } else if (NAV_ITEMS.some(item => item.id === hash)) {
+      state.tab = hash;
+      state.subview = null;
+    }
   }
 
   function escapeHtml(value) {
@@ -108,9 +123,13 @@
         ).join('')
       : '<li class="empty-inline">No practice sessions yet. Tap “Log Practice” to record your first one.</li>';
 
+    const avatarHtml = profile.avatarDataUrl
+      ? '<img src="' + escapeHtml(profile.avatarDataUrl) + '" alt="Profile avatar">'
+      : escapeHtml((profile.name || 'C').charAt(0).toUpperCase());
+
     return '<section class="screen">' +
       '<div class="hero-card">' +
-        '<div class="avatar-badge" aria-hidden="true">' + escapeHtml((profile.name || 'C').charAt(0).toUpperCase()) + '</div>' +
+        '<div class="avatar-badge" aria-hidden="true">' + avatarHtml + '</div>' +
         '<div class="hero-copy"><p class="eyebrow">Welcome back</p>' +
         '<h2>' + escapeHtml(profile.name || 'Creator') + '</h2>' +
         '<p class="muted">Active skill: <strong>' + (skill ? (skill.icon + ' ' + escapeHtml(skill.name)) : 'None selected') + '</strong></p>' +
@@ -134,6 +153,142 @@
       '<h2>' + escapeHtml(title) + '</h2><p class="muted">' + escapeHtml(message) + '</p></div></section>';
   }
 
+  function renderProfileView() {
+    const profile = state.profile || { name: '', bio: '', avatarDataUrl: '' };
+    const skills = state.settings.skills || [];
+    const skillsHtml = skills.map(skill =>
+      '<div class="skill-chip-wrap">' +
+      '<button type="button" class="skill-chip' + (state.settings.activeSkillId === skill.id ? ' selected' : '') + '"' +
+      ' data-action="select-skill" data-skill-id="' + escapeHtml(skill.id) + '" aria-pressed="' +
+      (state.settings.activeSkillId === skill.id ? 'true' : 'false') + '">' +
+      '<span aria-hidden="true">' + (skill.icon || '✦') + '</span> ' + escapeHtml(skill.name) + '</button>' +
+      (skill.isCustom ? '<button type="button" class="chip-remove" data-action="remove-skill"' +
+        ' data-skill-id="' + escapeHtml(skill.id) + '" aria-label="Remove ' + escapeHtml(skill.name) + '">×</button>' : '') +
+      '</div>'
+    ).join('');
+
+    const avatarPreview = profile.avatarDataUrl
+      ? '<img class="avatar-preview" src="' + escapeHtml(profile.avatarDataUrl) + '" alt="Selected avatar">'
+      : '<div class="avatar-preview avatar-placeholder" aria-hidden="true">' +
+        escapeHtml((profile.name || 'C').charAt(0).toUpperCase()) + '</div>';
+
+    return '<section class="screen">' +
+      '<form id="profile-form" class="form-card" novalidate>' +
+        '<h3 class="section-title">Your profile</h3>' +
+        '<div class="avatar-row">' + avatarPreview +
+          '<div class="avatar-actions">' +
+            '<label class="field-label" for="profile-name">Display name</label>' +
+            '<input id="profile-name" name="name" type="text" maxlength="40" required placeholder="e.g. Aarav"' +
+            ' value="' + escapeHtml(profile.name || '') + '">' +
+            '<button type="button" class="secondary-btn small-btn" data-action="pick-avatar">Choose photo</button>' +
+          '</div>' +
+        '</div>' +
+        '<label class="field-label" for="profile-bio">Personal goal / bio</label>' +
+        '<textarea id="profile-bio" name="bio" rows="3" maxlength="240" placeholder="What do you want to improve?">' +
+          escapeHtml(profile.bio || '') + '</textarea>' +
+        '<p id="profile-status" class="form-status" role="status"></p>' +
+        '<button type="submit" class="primary-btn full-width">Save profile</button>' +
+      '</form>' +
+      '<div class="form-card">' +
+        '<h3 class="section-title">Creative skill</h3>' +
+        '<p class="muted small-text">Choose the skill you are practicing. Add your own if it is not listed.</p>' +
+        '<div class="skill-grid">' + skillsHtml + '</div>' +
+        '<div class="inline-form">' +
+          '<input id="custom-skill-name" type="text" maxlength="32" placeholder="Custom skill name" aria-label="Custom skill name">' +
+          '<button type="button" class="secondary-btn small-btn" data-action="add-skill">Add</button>' +
+        '</div>' +
+      '</div>' +
+      '</section>';
+  }
+
+  function setProfileStatus(text, isError) {
+    const el = document.getElementById('profile-status');
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = 'form-status' + (isError ? ' error-text' : ' success-text');
+  }
+
+  function saveProfileForm(event) {
+    event.preventDefault();
+    const nameInput = document.getElementById('profile-name');
+    const bioInput = document.getElementById('profile-bio');
+    const name = (nameInput.value || '').trim();
+    if (!name) {
+      setProfileStatus('Please enter a display name.', true);
+      nameInput.focus();
+      return;
+    }
+    const profile = {
+      name: name,
+      bio: (bioInput.value || '').trim(),
+      avatarDataUrl: (state.profile && state.profile.avatarDataUrl) || '',
+      updatedAt: new Date().toISOString()
+    };
+    DB.saveProfile(profile);
+    state.profile = profile;
+    state.settings.profileComplete = true;
+    DB.saveSettings(state.settings);
+    render();
+    setProfileStatus('Profile saved on this device.');
+  }
+
+  async function pickAvatar() {
+    try {
+      const file = await global.SkillStreakMedia.pickFile('photo');
+      const dataUrl = await global.SkillStreakMedia.fileToDataUrl(file);
+      const profile = Object.assign({}, state.profile || { name: 'Creator', bio: '' }, { avatarDataUrl: dataUrl });
+      DB.saveProfile(profile);
+      state.profile = profile;
+      render();
+      setProfileStatus('Avatar updated.');
+    } catch (err) {
+      if (err.message !== 'No file selected.') setProfileStatus('Could not load that image: ' + err.message, true);
+    }
+  }
+
+  function selectSkill(id) {
+    const skills = state.settings.skills || [];
+    if (!skills.some(s => s.id === id)) return;
+    state.settings.activeSkillId = id;
+    DB.saveSettings(state.settings);
+    render();
+  }
+
+  function addCustomSkill() {
+    const input = document.getElementById('custom-skill-name');
+    const name = (input.value || '').trim();
+    if (!name) {
+      setProfileStatus('Type a skill name first.', true);
+      return;
+    }
+    const skills = state.settings.skills || [];
+    if (skills.some(s => s.name.toLowerCase() === name.toLowerCase())) {
+      setProfileStatus('That skill is already in your list.', true);
+      return;
+    }
+    const skill = {
+      id: 'custom-' + DB.generateId(),
+      name: name,
+      icon: '✦',
+      isCustom: true
+    };
+    skills.push(skill);
+    state.settings.skills = skills;
+    state.settings.activeSkillId = skill.id;
+    DB.saveSettings(state.settings);
+    render();
+    setProfileStatus('Added “' + name + '” and set it as your active skill.');
+  }
+
+  function removeCustomSkill(id) {
+    const skills = (state.settings.skills || []).filter(s => !(s.id === id && s.isCustom));
+    if (skills.length === (state.settings.skills || []).length) return;
+    state.settings.skills = skills;
+    if (state.settings.activeSkillId === id) state.settings.activeSkillId = skills[0] ? skills[0].id : '';
+    DB.saveSettings(state.settings);
+    render();
+  }
+
   function render() {
     const main = document.getElementById('main-content');
     const header = document.getElementById('app-header');
@@ -143,7 +298,9 @@
     if (!main) return;
 
     if (state.subview === 'profile') {
-      main.innerHTML = renderPlaceholder('Profile & Skills', 'Profile editing and skill selection arrive in the next milestone.');
+      main.innerHTML = renderProfileView();
+      const form = document.getElementById('profile-form');
+      if (form) form.addEventListener('submit', saveProfileForm);
       return;
     }
     switch (state.tab) {
@@ -163,10 +320,16 @@
     else if (action === 'theme') toggleTheme();
     else if (action === 'profile') navigate('home', 'profile');
     else if (action === 'back') navigate(state.tab, null);
+    else if (action === 'pick-avatar') pickAvatar();
+    else if (action === 'select-skill') selectSkill(target.getAttribute('data-skill-id'));
+    else if (action === 'add-skill') addCustomSkill();
+    else if (action === 'remove-skill') removeCustomSkill(target.getAttribute('data-skill-id'));
   }
 
   async function init() {
     applyTheme();
+    syncFromHash();
+    global.addEventListener('hashchange', function () { syncFromHash(); render(); });
     document.addEventListener('click', handleClick);
     try {
       const db = await DB.openDb();
@@ -186,9 +349,14 @@
     applyTheme: applyTheme,
     toggleTheme: toggleTheme,
     navigate: navigate,
+    syncFromHash: syncFromHash,
     escapeHtml: escapeHtml,
     todayISO: todayISO,
     computeStats: computeStats,
+    saveProfileForm: saveProfileForm,
+    selectSkill: selectSkill,
+    addCustomSkill: addCustomSkill,
+    removeCustomSkill: removeCustomSkill,
     render: render,
     init: init
   };

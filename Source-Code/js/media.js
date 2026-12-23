@@ -26,8 +26,18 @@
     });
   }
 
+  function fileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = function () { resolve(reader.result); };
+      reader.onerror = function () { reject(new Error('Could not read the selected file.')); };
+      reader.readAsDataURL(file);
+    });
+  }
+
   global.SkillStreakMedia = {
     acceptFor: acceptFor,
-    pickFile: pickFile
+    pickFile: pickFile,
+    fileToDataUrl: fileToDataUrl
   };
 })(window);

@@ -307,3 +307,96 @@ button, input, textarea, select {
   font-size: 16px;
 }
 .nav-label { font-size: 11px; font-weight: 600; }
+
+/* Forms, profile and skill selection */
+.form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-variant);
+}
+
+.form-card h3 { margin: 0; }
+
+.field-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-on-surface-variant);
+  margin-bottom: 4px;
+}
+
+.form-card input[type="text"],
+.form-card textarea,
+.form-card input[type="date"],
+.form-card input[type="number"] {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-on-surface);
+  font-size: 15px;
+}
+.form-card input:focus, .form-card textarea:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -1px;
+}
+.form-card textarea { resize: vertical; }
+
+.avatar-row { display: flex; align-items: flex-start; gap: 14px; }
+.avatar-actions { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.avatar-preview {
+  width: 68px;
+  height: 68px;
+  flex: 0 0 68px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--color-primary);
+}
+.avatar-placeholder {
+  display: grid;
+  place-items: center;
+  background: var(--color-primary-container);
+  color: var(--color-on-primary-container);
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.small-btn { padding: 8px 14px; font-size: 13px; align-self: flex-start; }
+.small-text { margin: 0; font-size: 13px; line-height: 1.4; }
+
+.skill-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.skill-chip-wrap { display: inline-flex; align-items: center; gap: 2px; }
+.skill-chip {
+  border: 1px solid var(--color-outline);
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: var(--color-surface);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.skill-chip.selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.chip-remove {
+  border: none;
+  background: transparent;
+  color: var(--color-error);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.inline-form { display: flex; gap: 8px; }
+.inline-form input { flex: 1; min-width: 0; }
+
+.form-status { margin: 0; min-height: 18px; font-size: 13px; }
+.success-text { color: var(--color-success); }
+.error-text { color: var(--color-error); }
